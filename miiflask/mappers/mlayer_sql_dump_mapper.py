@@ -8,55 +8,36 @@
 """
 Class-based M-Layer PostgreSQL dump importer.
 
-This module is designed to sit beside mlayer_mapper.py and provide a comparable
-programmatic interface for building the application's database from a raw
-PostgreSQL plain-text pg_dump instead of JSON/API data.
+Builds the application database from the plain-text pg_dump shipped with each
+m-layer release (source/sqldump/m_layer.dmp), as an alternative to the JSON
+import path. Used for testing and for comparing import paths
+(``dbinit.py sql-dump`` / ``dbinit.py compare``).
 
-Typical programmatic usage:
+Programmatic usage:
 
-    from pathlib import Path
-    import mlayer
+    from miiflask.flask.models import mlayer
+    from miiflask.mappers.mlayer_sql_dump_mapper import MlayerDumpImportConfig, MlayerSqlDumpMapper
 
-    from mlayer_sql_dump_mapper import (
-        MlayerDumpImportConfig,
-        MlayerSqlDumpMapper,
-    )
-
-    config = MlayerDumpImportConfig(
-        dump_path=Path("m_layer_v5.86.dmp"),
-        sqlite_path=Path("mlayer.sqlite"),
-        drop_create=True,
-    )
-
-    mapper = MlayerSqlDumpMapper(config=config, models_module=mlayer)
-    mapper.run()
-
-CLI usage:
-
-    python mlayer_sql_dump_mapper.py \
-        --dump m_layer_v5.86.dmp \
-        --sqlite mlayer.sqlite \
-        --models mlayer \
-        --drop-create
+    config = MlayerDumpImportConfig(dump_path=Path("m_layer.dmp"), sqlite_path=Path("..."), drop_create=True)
+    MlayerSqlDumpMapper(config=config, models_module=mlayer).run()
 """
 
 from __future__ import annotations
 
-import argparse
 import ast
 import csv
-import importlib
 import logging
 import re
-import sys
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from sqlalchemy import Boolean, create_engine, event
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
+
+from miiflask.mappers import common
+from miiflask.mappers.common import MlayerModelRegistry
 
 
 LOG = logging.getLogger("mlayer_sql_dump_mapper")
@@ -252,35 +233,9 @@ class MlayerDumpTransforms:
 
         return value
 
-    @staticmethod
-    def coerce_bool(value: Any) -> bool | None:
-        """
-        Convert PostgreSQL/JSON boolean-ish values to real Python bools.
-
-        This prevents SQLAlchemy Boolean columns from receiving raw 't'/'f'
-        strings from pg_dump COPY data.
-        """
-        if value is None or value == "":
-            return None
-
-        if isinstance(value, bool):
-            return value
-
-        text = str(value).strip().lower()
-
-        if text in {"t", "true", "1", "yes", "y"}:
-            return True
-
-        if text in {"f", "false", "0", "no", "n"}:
-            return False
-
-        raise ValueError(f"Cannot coerce to bool: {value!r}")
-
-    @staticmethod
-    def coerce_int(value: Any) -> int | None:
-        if value is None or value == "":
-            return None
-        return int(value)
+    # Converts pg_dump 't'/'f' (and JSON-style) booleans to real Python bools.
+    coerce_bool = staticmethod(common.coerce_bool)
+    coerce_int = staticmethod(common.coerce_int)
 
     @classmethod
     def coerce_float(cls, value: Any) -> float | None:
@@ -449,55 +404,10 @@ class MlayerDumpTransforms:
         }
 
 
-class MlayerModelRegistry:
-    """
-    Small helper around the SQLAlchemy model module.
-
-    The mapper intentionally discovers by __tablename__, since your application
-    models use semantic class names but table names are what the dump maps to.
-    """
-
-    def __init__(self, models_module: Any) -> None:
-        self.models_module = models_module
-        self.models_by_table = self.discover_model_classes(models_module)
-
-    @staticmethod
-    def discover_model_classes(models_module: Any) -> dict[str, Any]:
-        result: dict[str, Any] = {}
-
-        for name in dir(models_module):
-            obj = getattr(models_module, name)
-            table_name = getattr(obj, "__tablename__", None)
-            if table_name:
-                result[table_name] = obj
-
-        return result
-
-    @property
-    def Base(self) -> Any:
-        if not hasattr(self.models_module, "Base"):
-            raise RuntimeError("Model module does not expose Base")
-        return self.models_module.Base
-
-    def get(self, table_name: str) -> Any | None:
-        return self.models_by_table.get(table_name)
-
-    def require(self, table_name: str) -> Any:
-        model = self.get(table_name)
-
-        if model is None:
-            raise RuntimeError(f"ORM model with __tablename__={table_name!r} was not found")
-
-        return model
-
-
 class MlayerSqlDumpMapper:
     """
-    Mapper/importer analogous to mlayer_mapper.MlayerMapper, but for raw
-    PostgreSQL dump data.
-
-    This class is intended to be reusable from scripts, CLI commands, tests,
-    admin tools, notebooks, etc.
+    Importer for raw PostgreSQL dump data, producing the same ORM tables as
+    MlayerJsonMapper.
     """
 
     def __init__(
@@ -598,40 +508,17 @@ class MlayerSqlDumpMapper:
         return blocks
 
     def create_engine(self) -> Engine:
-        if self.config.database_url:
-            database_url = self.config.database_url
-        elif self.config.sqlite_path:
-            database_url = f"sqlite:///{self.config.sqlite_path}"
-        else:
-            raise ValueError("Either database_url or sqlite_path must be provided")
-
-        engine = create_engine(
-            database_url,
-            future=True,
-            echo=self.config.echo_sql,
+        return common.create_import_engine(
+            database_url=self.config.database_url,
+            sqlite_path=self.config.sqlite_path,
+            echo_sql=self.config.echo_sql,
+            sqlite_foreign_keys=not self.config.disable_sqlite_foreign_keys_during_import,
         )
 
-        if database_url.startswith("sqlite"):
-            event.listen(engine, "connect", self._set_sqlite_pragmas)
-
-        return engine
-
-    def _set_sqlite_pragmas(self, dbapi_connection: Any, connection_record: Any) -> None:
-        cursor = dbapi_connection.cursor()
-
-        if self.config.disable_sqlite_foreign_keys_during_import:
-            cursor.execute("PRAGMA foreign_keys=OFF")
-        else:
-            cursor.execute("PRAGMA foreign_keys=ON")
-
-        cursor.close()
-
     def prepare_schema(self, engine: Engine) -> None:
-        if self.config.drop_create:
-            self.logger.warning("Dropping and recreating ORM tables")
-            self.registry.Base.metadata.drop_all(engine)
-
-        self.registry.Base.metadata.create_all(engine)
+        common.prepare_schema(
+            engine, self.registry.Base.metadata, drop_create=self.config.drop_create, logger=self.logger
+        )
 
     def import_blocks(self, session: Session) -> dict[str, int]:
         self.inserted_counts = defaultdict(int)
@@ -839,10 +726,7 @@ class MlayerSqlDumpMapper:
     def rename_columns(row: dict[str, Any], mapping: dict[str, str]) -> dict[str, Any]:
         return {mapping.get(key, key): value for key, value in row.items()}
 
-    @staticmethod
-    def keep_model_columns(model: Any, row: dict[str, Any]) -> dict[str, Any]:
-        allowed = {column.name for column in model.__table__.columns}
-        return {key: value for key, value in row.items() if key in allowed}
+    keep_model_columns = staticmethod(common.keep_model_columns)
 
     def apply_transforms(self, target_table_name: str, row: dict[str, Any]) -> dict[str, Any]:
         table_transforms = self.transforms.get(target_table_name, {})
@@ -891,41 +775,10 @@ class MlayerSqlDumpMapper:
         Generic ORM-aware coercion. This handles Boolean columns not explicitly
         listed in the transform table.
         """
-        for column in model.__table__.columns:
-            if column.name not in row:
-                continue
+        return common.coerce_boolean_columns(model, row, self.transforms_cls.coerce_bool)
 
-            value = row[column.name]
-
-            if value is None:
-                continue
-
-            if isinstance(column.type, Boolean):
-                row[column.name] = self.transforms_cls.coerce_bool(value)
-
-        return row
-
-    @staticmethod
-    def sql_conversion_cast_filter_reasons(row: dict[str, Any]) -> list[str]:
-        reasons: list[str] = []
-
-        if row.get("aspect_id") == "AS1":
-            reasons.append("aspect_id=AS1")
-
-        if row.get("src_aspect_id") == "AS1":
-            reasons.append("src_aspect_id=AS1")
-
-        if row.get("dst_aspect_id") == "AS1":
-            reasons.append("dst_aspect_id=AS1")
-
-        if row.get("src_scale_id") == "SC1018":
-            reasons.append("src_scale_id=SC1018")
-
-        if row.get("dst_scale_id") == "SC1018":
-            reasons.append("dst_scale_id=SC1018")
-
-        return reasons
-
+    # Known source filter (null aspect AS1, wildcard scale SC1018); see common.py.
+    sql_conversion_cast_filter_reasons = staticmethod(common.conversion_cast_filter_reasons)
 
     def sql_filter_reasons(
         self,
@@ -936,68 +789,6 @@ class MlayerSqlDumpMapper:
             return self.sql_conversion_cast_filter_reasons(row)
 
         return []
-
-    def import_conversion_cast_block(self, session: Session, block: CopyBlock) -> None:
-        split_rows = self.split_conversion_cast_rows(block)
-
-        for target_table, model, row in split_rows:
-            session.add(model(**row))
-            self.inserted_counts[target_table] += 1
-
-            if self.inserted_counts[target_table] % self.config.batch_size == 0:
-                session.flush()
-
-        self.logger.info(
-            "Imported %s rows from conversion_cast into conversion/cast",
-            len(block.rows),
-        )
-
-    def split_conversion_cast_rows(
-        self,
-        block: CopyBlock,
-    ) -> list[tuple[str, Any, dict[str, Any]]]:
-        """
-        Split source conversion_cast rows into Conversion and Cast rows.
-
-        mlayer_mapper.py alignment:
-        - is_cast false -> Conversion
-        - is_cast true  -> Cast
-        - function_id   -> transform_id
-        - non-cast conversion with aspect_id uses that aspect for both src/dst
-        """
-        conversion_model = self.registry.require("conversion")
-        cast_model = self.registry.require("cast")
-
-        output: list[tuple[str, Any, dict[str, Any]]] = []
-
-        for source_row in block.rows:
-            is_cast = self.transforms_cls.coerce_bool(source_row.get("is_cast"))
-
-            row = dict(source_row)
-
-            if "function_id" in row:
-                row["transform_id"] = row.pop("function_id")
-
-            if not is_cast and "aspect_id" in row:
-                row.setdefault("src_aspect_id", row["aspect_id"])
-                row.setdefault("dst_aspect_id", row["aspect_id"])
-
-            row.pop("is_cast", None)
-
-            if is_cast:
-                target_table = "cast"
-                model = cast_model
-            else:
-                target_table = "conversion"
-                model = conversion_model
-
-            row = self.keep_model_columns(model, row)
-            row = self.apply_transforms(target_table, row)
-            row = self.coerce_model_column_types(model, row)
-
-            output.append((target_table, model, row))
-
-        return output
 
     def import_conversion_cast_block(self, session: Session, block: CopyBlock) -> None:
         conversion_cast_model = self.registry.require("conversion_cast")
@@ -1333,84 +1124,3 @@ class MlayerSqlDumpMapper:
                 actual,
                 status,
             )
-
-
-def parse_args(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--dump", required=True, type=Path)
-    parser.add_argument("--sqlite", type=Path)
-    parser.add_argument("--database-url")
-    parser.add_argument("--models", default="mlayer")
-    parser.add_argument("--drop-create", action="store_true")
-    parser.add_argument("--strict", action="store_true")
-    parser.add_argument("--batch-size", type=int, default=1000)
-    parser.add_argument("--log-level", default="INFO")
-    parser.add_argument("--echo-sql", action="store_true")
-    parser.add_argument("--enable-sqlite-foreign-keys", action="store_true")
-    parser.add_argument("--skip-post-processing", action="store_true")
-    parser.add_argument("--skip-quantity-object-derivation", action="store_true")
-    parser.add_argument("--skip-quantity-object-name-update", action="store_true")
-    parser.add_argument("--skip-dimension-systematic-scale-update", action="store_true")
-    return parser.parse_args(argv)
-
-
-def config_from_args(args: argparse.Namespace) -> MlayerDumpImportConfig:
-    if not args.sqlite and not args.database_url:
-        raise ValueError("Provide either --sqlite or --database-url")
-
-    return MlayerDumpImportConfig(
-        dump_path=args.dump,
-        sqlite_path=args.sqlite,
-        database_url=args.database_url,
-        drop_create=args.drop_create,
-        strict=args.strict,
-        batch_size=args.batch_size,
-        echo_sql=args.echo_sql,
-        disable_sqlite_foreign_keys_during_import=not args.enable_sqlite_foreign_keys,
-        skip_post_processing=args.skip_post_processing,
-        skip_quantity_object_derivation=args.skip_quantity_object_derivation,
-        skip_quantity_object_name_update=args.skip_quantity_object_name_update,
-        skip_dimension_systematic_scale_update=args.skip_dimension_systematic_scale_update,
-    )
-
-
-def main(argv: list[str]) -> int:
-    args = parse_args(argv)
-
-    logging.basicConfig(
-        level=getattr(logging, args.log_level.upper()),
-        format="%(levelname)s %(name)s: %(message)s",
-    )
-
-    models_module = importlib.import_module(args.models)
-    config = config_from_args(args)
-
-    mapper = MlayerSqlDumpMapper(
-        config=config,
-        models_module=models_module,
-    )
-
-    try:
-        result = mapper.run()
-    except Exception:
-        return 1
-
-    LOG.info("Import complete")
-    LOG.info("Inserted counts: %s", result.inserted_counts)
-    LOG.info("Skipped counts: %s", result.skipped_counts)
-    LOG.info("Derived QuantityObject rows: %s", result.derived_quantity_objects)
-    LOG.info(
-        "Updated Dimension.systematic_scale_id rows: %s",
-        result.updated_dimension_systematic_scales,
-    )
-    LOG.info(
-        "Updated QuantityObject derived fields: %s",
-        result.updated_quantity_object_fields,
-    )
-
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
-
