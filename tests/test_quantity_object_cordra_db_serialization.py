@@ -42,6 +42,8 @@ from miiflask.flask.serializers.cordra import (
     quantity_object_to_cordra_content,
     REPRESENTED_QUANTITY_CONTEXT,
 )
+from tests.resources import MLAYER_JSON_DIR, require_resources
+
 from miiflask.mappers.mlayer_json_mapper import (
     MlayerJsonImportConfig,
     MlayerJsonMapper,
@@ -50,16 +52,12 @@ from miiflask.mappers.mlayer_json_mapper import (
 
 class QuantityObjectCordraDbSerializationTestCase(unittest.TestCase):
     def setUp(self):
+        self.mlayer_json_dir = MLAYER_JSON_DIR
+        require_resources(self, self.mlayer_json_dir)
+
         self.tmpdir = tempfile.TemporaryDirectory()
         self.data_dir = Path(self.tmpdir.name)
         self.sqlite_path = self.data_dir / "miiflask.db"
-
-        self.mlayer_json_dir = Path("resources/repo/m-layer/source/json")
-
-        self.assertTrue(
-            self.mlayer_json_dir.exists(),
-            f"M-Layer JSON directory does not exist: {self.mlayer_json_dir}",
-        )
 
         mlayer_config = MlayerJsonImportConfig(
             json_dir=self.mlayer_json_dir,

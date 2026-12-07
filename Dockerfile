@@ -22,6 +22,10 @@ COPY . .
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev
 
+# Bake the pinned seed resources (resources.lock.json) into the image so a
+# container can seed its database on first start without network access.
+RUN sh init.sh --fetch-only
+
 # ============================================================
 # Stage 2: Runtime
 # ============================================================
@@ -30,7 +34,6 @@ FROM python:3.12-slim-bookworm AS runtime
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
        graphviz \
-       wget \
        ca-certificates \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
 
@@ -49,6 +52,7 @@ WORKDIR /app
 
 COPY --from=builder --chown=app:app /app/.venv /app/.venv
 COPY --chown=app:app . /app
+COPY --from=builder --chown=app:app /app/resources/repo /app/resources/repo
 
 RUN chmod +x /app/entrypoint.sh /app/init.sh
 
@@ -56,7 +60,9 @@ USER app
 
 EXPOSE 8000
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+# start-period covers a first-start seed (see docs/deployment.md). Azure App
+# Service ignores HEALTHCHECK; there WEBSITES_CONTAINER_START_TIME_LIMIT applies.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=300s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/', timeout=3)" || exit 1
 
 ENTRYPOINT ["/app/entrypoint.sh"]

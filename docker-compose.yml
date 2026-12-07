@@ -1,34 +1,22 @@
-#version: '3.8'
-#services:
-#  app:
-    # image: mlayerprodeastuscr.azurecr.io/m-layer:1.0.0
-    #    image: mlayerprodeastuscr.azurecr.io/m-layer:1.0.2
-    #ports:
-    #  - "8000:8000"
-    #environment:
-    #  - FLASK_ENV=production
-    #volumes:
-    #  - /data:var 
-    #restart: always
-
-
+# Local / CI container run. Production runs the GHCR image on Azure App Service
+# (see docs/deployment.md).
 services:
-   app:
-     build:
-       context: .
-       dockerfile: Dockerfile
-     image: mlayer-app:latest
-     ports:
-       - "8000:8000"
-     volumes:
-       - "sqlite_data:/data"
-     environment:
-       - FLASK_ENV=production
-         # Uncomment the following lines to persist data locally
-         #volumes:
-         #- <local_path>:/app/data
-     restart: always
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mlayer-app:latest
+    ports:
+      - "8000:8000"
+    volumes:
+      # Must match APP_DATA_DIR so the database persists across container recreation
+      - "sqlite_data:/home/data/mii"
+    environment:
+      - FLASK_CONFIG=production
+      - APP_DATA_DIR=/home/data/mii
+      # Change the value to force one re-seed (see docs/deployment.md)
+      - MIIFLASK_SEED_TOKEN=${MIIFLASK_SEED_TOKEN:-}
+    restart: always
 
 volumes:
   sqlite_data:
-    
