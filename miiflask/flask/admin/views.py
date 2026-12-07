@@ -11,7 +11,8 @@
 import logging
 from urllib.parse import urlparse
 
-from flask import url_for
+from flask import flash, redirect, request, url_for
+from sqlalchemy import select
 
 from flask_admin import Admin
 from flask_admin.contrib.sqla import ModelView
@@ -19,13 +20,15 @@ from flask_admin.base import Bootstrap4Theme
 from flask_admin.model.filters import BaseFilter
 from flask_admin.babel import gettext
 from flask_admin.actions import action
-from flask_admin import Admin, expose
+from flask_admin import expose
 from flask_admin.helpers import get_redirect_target
 
 from wtforms import HiddenField, StringField, Form
 from wtforms.validators import InputRequired
 
 from markupsafe import Markup
+
+from miiflask.flask.templating import linkify
 
 
 from miiflask.flask.models.kcdb import (
@@ -99,11 +102,8 @@ def is_url(url_string):
         return False
 
 
-def _ref_formatter(view, context, model, name):
-        if is_url(model.reference):
-            return Markup('<a href="{}"> {} '.format(model.reference, model.reference))
-        else:
-            return model.reference
+def _sources_formatter(view, context, model, name):
+    return linkify(getattr(model, name))
 
 
 
@@ -217,18 +217,15 @@ class CMCView(MyModelView):
             url = get_redirect_target() or self.get_url('.index_view')
             change_form = ChangeForm(request.form)
             if change_form.validate():
-                ids = change_form.ids.data.split(',')
+                ids = [int(i) for i in change_form.ids.data.split(',') if i]
                 measurand = change_form.measurand.data
-                #_update_mappings = [{'id': rowid, 'measurand_id': measurand} for rowid in ids]
-                query = KcdbCmc.query.filter(KcdbCmc.id.in_(ids))
-                m_query = MeasurandTaxon.query.filter(MeasurandTaxon.id == measurand).first()
+                m_query = self.session.get(MeasurandTaxon, measurand)
                 if m_query is None:
                     flash(f"Set measurand for {len(ids)} record{'s' if len(ids) > 1 else ''} to {measurand} failed. Cannot query {measurand}", category='info')
                     return redirect(url)
-                for cmc in query.all():
-                    cmc.measurands.append(m_query)
-
-                #self.session.bulk_update_mappings(KcdbCmc, _update_mappings)
+                for cmc in self.session.scalars(select(KcdbCmc).where(KcdbCmc.id.in_(ids))):
+                    if m_query not in cmc.measurands:
+                        cmc.measurands.append(m_query)
                 self.session.commit()
                 flash(f"Set measurand for {len(ids)} record{'s' if len(ids) > 1 else ''} to {measurand}.", category='info')
                 return redirect(url)
@@ -290,114 +287,6 @@ class CMCView(MyModelView):
                            'parameters',
                            'comments'
                            )
-
-
-class TaxonView(ModelView):
-    can_export = True
-    column_display_pk = True
-    can_view_details = True
-    column_hide_backrefs = False
-    form_columns = ['id',
-                    'measurands',
-                    'aspect',
-                    'subtaxons',
-                    'supertaxon',
-                    'deprecated',
-                    'name',
-                    'quantitykind',
-                    'processtype'] 
-    column_formatters = {'id': _id_formatter}
-    column_list = ("id", "name", "deprecated") 
-    column_details_list = ("id",
-                           "name",
-                           "deprecated",
-                           )
-
-
-class MeasurandView(ModelView):
-    
-    def on_model_change(self, form, model, is_created):
-        "Custom model change" 
-        pass
-        
-    def create_model(self, form):
-        """
-            Create model from form.
-
-            :param form:
-                Form instance
-        """
-        try:
-            model = self._manager.new_instance()
-            # TODO: We need a better way to create model instances and stay compatible with
-            # SQLAlchemy __init__() behavior
-            state = instance_state(model)
-            self._manager.dispatch.init(state, [], {})
-            
-            form.populate_obj(model)
-            self.session.add(model)
-            self._on_model_change(form, model, True)
-            self.session.commit()
-        except Exception as ex:
-            if not self.handle_view_exception(ex):
-                flash(gettext('Failed to create record. %(error)s', error=str(ex)), 'error')
-                log.exception('Failed to create record.')
-
-            self.session.rollback()
-
-            return False
-        else:
-            self.after_model_change(form, model, True)
-
-        return model
-    
-    def update_model(self, form, model):
-        try:
-            form.populate_obj(model)
-            
-            # At this point model has form values
-            self._on_model_change(form, model, False)
-            # or try to modify here
-            self.session.commit()
-
-        except Exception as ex:
-            if not self.handle_view_exception(ex):
-                flash(gettext('Failed to update record. %(error)s', error=str(ex)), 'error')
-                log.exception('Failed to update record')
-            self.session.rollback()
-
-            return False
-        else:
-            # model committed to database
-            self.after_model_change(form, model, False)
-    can_export = True
-    column_display_pk = True
-    can_view_details = True
-    column_hide_backrefs = False
-    column_formatters = {
-            'id': _id_formatter,
-            'taxon': _link_formatter,
-            'aspect': _link_formatter,
-            'scale': _link_formatter
-            }
-    column_list = (
-            "id", 
-            "name",
-            "aspect", 
-            "quantitykind", 
-            "parameters"
-            )
-    inline_models = (Parameter,)
-    column_details_list = (
-           "id",
-           "name",
-           "taxon",
-           "aspect",
-           "quantitykind",
-           "parameters",
-           "definition",
-           "result",
-           )
 
 
 class ParameterView(ModelView):
@@ -680,9 +569,9 @@ class ScaleView(ModelView):
                            "unit",
                            'root_scale_id',
                            'prefix',
-                           "ref_point",
-                           "ref_point_l",
-                           "ref_point_h",
+                           "in_point_reference",
+                           "bi_point_l_reference",
+                           "bi_point_u_reference",
                            "system_dimensions",
                            "is_systematic",
                            "is_special",
@@ -700,7 +589,7 @@ class UnitView(MyModelView):
     column_hide_backrefs = False
     column_formatters = {
             'id': _id_formatter,
-            'reference': _ref_formatter
+            'sources': _sources_formatter
             }
 
 
@@ -752,7 +641,7 @@ class ConversionCastView(MyModelView):
         if field is None:
             return u""
         url = url_for('scale.details_view', id=field.id)
-        return Markup('<a href="{}">({}) {}</a>'.format(url, field.scale_type, field.unit.name))
+        return Markup('<a href="{}">({}) {}</a>'.format(url, field.scale_type, field.unit_label))
 
     column_list = (
         "natural_id",

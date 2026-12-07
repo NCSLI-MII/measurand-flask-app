@@ -50,8 +50,6 @@ from miiflask.flask.models.mlayer import (
         )
 
 from miiflask.flask.admin.views import (
-        MeasurandView,
-        TaxonView,
         MeasurandTaxonView,
         ParameterView,
         CMCView,
