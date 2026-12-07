@@ -23,7 +23,11 @@ from sqlalchemy import (ForeignKey,
                         Float,
                         )
 from sqlalchemy.orm import relationship, Mapped, mapped_column
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
+
+if TYPE_CHECKING:
+    from miiflask.flask.models.model import ClassifierTag
+    from miiflask.flask.models.taxonomy import MeasurandTaxon
 
 # MRA SIM Calibration and Measurement Capabilities entries in the KCDB
 class KcdbCmc(Base):

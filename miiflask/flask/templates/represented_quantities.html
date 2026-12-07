@@ -34,9 +34,9 @@
                     <td></td>
                 {% endif %}
                 <td><a href="{{ url_for('main.aspect', aspect_id=qo.aspect.id) }}">{{ qo.aspect.name }}</a></td>
-                <td><a href="{{ url_for('main.scale', scale_id=qo.scale.id) }}">{{ qo.scale.name or qo.scale.unit.name or qo.scale.unit.symbol }}</a></td>
-                <td>{{ qo.scale.scale_type }}</td?>
-                <td><a href="{{ url_for('main.unit', unit_id=qo.scale.unit.id) }}">{{ qo.scale.unit.name or qo.scale.unit.symbol }}</a></td>
+                <td><a href="{{ url_for('main.scale', scale_id=qo.scale.id) }}">{{ qo.scale.name or qo.scale.unit_label }}</a></td>
+                <td>{{ qo.scale.scale_type }}</td>
+                <td>{% if qo.scale.unit %}<a href="{{ url_for('main.unit', unit_id=qo.scale.unit.id) }}">{{ qo.scale.unit_label }}</a>{% endif %}</td>
                 <td><a href="{{ url_for('main.quantity_object_detail', aspect_id=qo.aspect_id, scale_id=qo.scale_id) }}">Details</a></td>
             </tr>
             {% endfor %}
