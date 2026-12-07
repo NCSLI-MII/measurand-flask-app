@@ -19,7 +19,7 @@
             <tr>
                 <td>{{ s.ml_name }}</td>
                 <td>{{ s.scale_type }}</td>
-                <td><a href="{{ url_for('main.unit', unit_id=s.unit.id) }}"> {{ s.unit.name }}</td>
+                <td>{% if s.unit %}<a href="{{ url_for('main.unit', unit_id=s.unit.id) }}">{{ s.unit_label }}</a>{% endif %}</td>
                 <td><a href="{{ url_for('main.scale', scale_id=s.id) }}">Details</a></td>
             </tr>
             {% endfor %}

@@ -1,0 +1,10 @@
+# Weekly PRs bumping GitHub Actions versions (CI runs on each).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

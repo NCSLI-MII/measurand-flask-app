@@ -183,7 +183,7 @@ def api_update_represented_quantity_cordra_id(aspect_id, scale_id):
     return jsonify(quantityobject_schema.dump(qo))
 
 
-@bp.route("/api/aspect/<string:aspect_id>/", methods=["GET", "POST"])
+@bp.route("/api/aspect/<string:aspect_id>/")
 def api_aspect(aspect_id):
     return obj_serialize_json(Aspect, aspect_schema, aspect_id) 
 
@@ -193,7 +193,7 @@ def api_aspects():
     return objs_serialize_json(Aspect, aspects_schema) 
 
 
-@bp.route("/api/scale/<string:scale_id>/", methods=["GET", "POST"])
+@bp.route("/api/scale/<string:scale_id>/")
 def api_scale(scale_id):
     return obj_serialize_json(Scale, scale_schema, scale_id) 
 
@@ -203,7 +203,7 @@ def api_scales():
     return objs_serialize_json(Scale, scales_schema) 
 
 
-@bp.route("/api/unit/<string:unit_id>/", methods=["GET", "POST"])
+@bp.route("/api/unit/<string:unit_id>/")
 def api_unit(unit_id):
     return obj_serialize_json(Unit, unit_schema, unit_id) 
 
@@ -218,12 +218,12 @@ def api_systems():
     return objs_serialize_json(System, systems_schema) 
 
 
-@bp.route("/api/system/<string:system_id>/", methods=["GET", "POST"])
+@bp.route("/api/system/<string:system_id>/")
 def api_system(system_id):
     return obj_serialize_json(System, system_schema, system_id) 
 
 
-@bp.route("/api/measurand/<string:measurand_id>/", methods=["GET", "POST"])
+@bp.route("/api/measurand/<string:measurand_id>/")
 def api_measurand(measurand_id):
     return obj_serialize_json(MeasurandTaxon, measurand_schema, measurand_id) 
 

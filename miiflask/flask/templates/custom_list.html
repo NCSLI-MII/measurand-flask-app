@@ -3,6 +3,7 @@
 {% block body %}
     {{ super() }}
 
+    {% if change_modal is defined and change_modal %}
     <div class="modal fade" tabindex="-1" role="dialog" id="changeModal">
       <div class="modal-dialog" role="document">
         <div class="modal-content">
@@ -18,12 +19,13 @@
         </div><!-- /.modal-content -->
       </div><!-- /.modal-dialog -->
     </div><!-- /.modal -->
+    {% endif %}
 {% endblock body %}
 
 {% block tail %}
     {{ super() }}
     <script>
-        {% if change_modal %}
+        {% if change_modal is defined and change_modal %}
             $(document).ready(function(){
                 $("#changeModal").modal('show');
             });

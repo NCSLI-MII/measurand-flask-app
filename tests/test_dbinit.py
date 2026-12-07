@@ -1,8 +1,8 @@
 """
 Tests for dbinit.py, the single seeding entry point.
 
-Each class seeds a temporary database once through ``dbinit.main`` (the same
-call path init.sh uses) from the pinned resources in resources.lock.json.
+The seeded databases come from tests/seeded.py (built once per run through
+``dbinit.main``, the same call path init.sh uses, from the pinned resources).
 """
 
 import logging
@@ -16,12 +16,8 @@ import xmltodict
 import dbinit
 from miiflask.mappers.compare import CompareOptions, MlayerDatabaseComparator
 from miiflask.seed_resources import mlayer_manifest_counts
-from tests.resources import (
-    MLAYER_JSON_DIR,
-    MLAYER_SQL_DUMP,
-    TAXONOMY_XML,
-    require_resources_for_class,
-)
+from tests.resources import MLAYER_JSON_DIR, TAXONOMY_XML, require_resources_for_class
+from tests.seeded import json_database, sql_dump_database
 
 
 def count(db: Path, sql: str) -> int:
@@ -38,32 +34,11 @@ def taxon_count_in_source() -> int:
     return len(taxa) if isinstance(taxa, list) else 1
 
 
-_SEEDED: dict = {}
-
-
-def seeded_databases() -> dict:
-    """Seed a JSON database (with strict taxonomy roundtrip) and a SQL-dump database, once per test run."""
-    if not _SEEDED:
-        tmp = tempfile.TemporaryDirectory()
-        unittest.addModuleCleanup(tmp.cleanup)
-        json_db, sql_db = Path(tmp.name) / "json.db", Path(tmp.name) / "sql.db"
-        _SEEDED.update(
-            json_db=json_db,
-            sql_db=sql_db,
-            json_rc=dbinit.main(["--log-level", "WARNING", "json", "--sqlite", str(json_db), "--drop-create", "--strict"]),
-            sql_rc=dbinit.main(["--log-level", "WARNING", "sql-dump", "--sqlite", str(sql_db), "--drop-create",
-                                "--skip-taxonomy-roundtrip"]),
-        )
-    return _SEEDED
-
-
 class _SeededDatabases(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        require_resources_for_class(MLAYER_JSON_DIR, MLAYER_SQL_DUMP, TAXONOMY_XML)
-        seeded = seeded_databases()
-        cls.json_db, cls.sql_db = seeded["json_db"], seeded["sql_db"]
-        cls.json_rc, cls.sql_rc = seeded["json_rc"], seeded["sql_rc"]
+        cls.json_db, cls.json_rc = json_database()
+        cls.sql_db, cls.sql_rc = sql_dump_database()
 
 
 class JsonSeedTest(_SeededDatabases):

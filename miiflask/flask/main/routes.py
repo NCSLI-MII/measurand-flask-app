@@ -9,10 +9,11 @@
 
 """
 from sqlalchemy import select
-from flask import render_template, make_response, url_for, flash
+from flask import abort, flash, jsonify, make_response, render_template, request, url_for
 from graphviz import Digraph
 
 from miiflask.flask.main.init import bp
+from miiflask.flask.templating import linkify
 from miiflask.flask.db import (
         get_session, 
         get_or_404, 
@@ -58,6 +59,47 @@ from miiflask.utils.model_visualizer import (
 from miiflask.mappers.taxonomy_mapper_v2 import TaxonomyMapper
 
 cmc_schema = KcdbCmcSchema()
+
+bp.add_app_template_filter(linkify, "linkify")
+
+
+ROBOTS_TXT = """User-agent: *
+Disallow: /admin/
+Disallow: /api/
+Disallow: /model/
+Disallow: /measurand/editor
+Disallow: /taxonomy/export
+Disallow: /kcdbcmcs/export/
+Disallow: /*/export/
+"""
+
+
+@bp.route("/robots.txt")
+def robots_txt():
+    response = make_response(ROBOTS_TXT)
+    response.mimetype = "text/plain"
+    return response
+
+
+def _error(code, message):
+    if request.path.startswith("/api/"):
+        return jsonify({"error": message, "status": code}), code
+    return render_template("error.html", code=code, message=message), code
+
+
+@bp.app_errorhandler(404)
+def not_found(error):
+    return _error(404, "Not found")
+
+
+@bp.app_errorhandler(405)
+def method_not_allowed(error):
+    return _error(405, "Method not allowed")
+
+
+@bp.app_errorhandler(500)
+def internal_error(error):
+    return _error(500, "Internal server error")
 aspect_schema = AspectSchema()
 measurand_schema = MeasurandTaxonSchema()
 
@@ -113,9 +155,9 @@ def kcdbcmcs():
 
 @bp.route("/kcdbcmcs/export/json")
 def kcdbcmcs_export_json():
-    cmcs = get_sesion().scalars(select(KcdbCmc)).all()
+    cmcs = get_session().scalars(select(KcdbCmc)).all()
     schema = cmc_schema.dumps(cmcs, many=True, indent=4)
-    response = bp.make_response(schema)
+    response = make_response(schema)
     response.headers["Content-Disposition"] = "attachment; filename=export_cmcs.json"
     response.headers["Content-type"] = "text/json"
     return response 
@@ -209,7 +251,7 @@ def kcdbcmcs_tf():
     return render_template("kcdbcmcs.html", cmcs=cmcs)
 
 
-@bp.route("/kcdbcmc/<string:kcdbcmc_id>/export/json", methods=["GET", "POST"])
+@bp.route("/kcdbcmc/<int:kcdbcmc_id>/export/json")
 def kcdbcmc_export_json(kcdbcmc_id):
     # print("Get Meaurand ", measurand_id)
     cmc = get_or_404(KcdbCmc, kcdbcmc_id)
@@ -328,7 +370,7 @@ def build_measurand_from_form(form):
                 rf.reference_url.data
             ]):
             continue
-        reference = Reference(
+        reference = ExternalReference(
             category_name=rf.category_name.data,
             category_value=rf.category_value.data,
             reference_name=rf.reference_name.data,
@@ -342,14 +384,12 @@ def build_measurand_from_form(form):
 def generate_measurand_xml(measurand):
     
     data = TaxonomyMapper._getTaxonDict(measurand, measurand_schema)
-    print(data)
     xml = TaxonomyMapper._dicttoxml_taxon(data)
 
     return xml
 
 @bp.route("/measurand/<string:measurand_id>/json")
 def measurand_json(measurand_id):
-    print("Get form measurand data")
     
     measurand = get_or_404(MeasurandTaxon, measurand_id)
     return {
@@ -425,7 +465,6 @@ def taxonomy_export():
         try:
             taxons.append(TaxonomyMapper._getTaxonDict(obj, measurand_schema))
         except Exception as e:
-            print(obj)
             raise e
     xml = TaxonomyMapper._dicttoxml_taxonomy(taxons)
     response = make_response(xml)
@@ -434,7 +473,7 @@ def taxonomy_export():
     return response
 
 
-@bp.route("/measurand/<string:measurand_id>/export/xml", methods=["GET", "POST"])
+@bp.route("/measurand/<string:measurand_id>/export/xml")
 def measurand_export_xml(measurand_id):
     # print("Get Meaurand ", measurand_id)
     obj = get_or_404(MeasurandTaxon, measurand_id)
@@ -455,7 +494,7 @@ def measurand_export_xml(measurand_id):
 #    graph = visualize_model_instance(MeasurandTaxon, obj)
 #    return render_template("measurand.html", measurand=obj, graph=graph)
 
-@bp.route("/measurand/<string:measurand_id>/", methods=["GET", "POST"])
+@bp.route("/measurand/<string:measurand_id>/")
 def measurand(measurand_id):
 
     measurand = get_or_404(MeasurandTaxon, measurand_id)
@@ -484,26 +523,27 @@ def measurand(measurand_id):
         tooltip=f"Measurand: {measurand.name}"
     )
 
-    # ---- DIRECT ASPECT ----
+    # ---- RESULT ASPECT (absent for some taxa) ----
+    result_aspect = measurand.result_aspect or measurand.aspect
+    if result_aspect is not None:
+        aspect_node = f"aspect_{result_aspect.id}"
 
-    aspect_node = f"aspect_{measurand.aspect.id}"
+        add_node(
+            aspect_node,
+            result_aspect.name,
+            shape="box",
+            style="filled",
+            fillcolor="#BBDEFB",
+            URL=url_for("main.aspect", aspect_id=result_aspect.id),
+            tooltip=f"Aspect: {result_aspect.name}"
+        )
 
-    add_node(
-        aspect_node,
-        measurand.aspect.name,
-        shape="box",
-        style="filled",
-        fillcolor="#BBDEFB",
-        URL=url_for("main.aspect", aspect_id=measurand.aspect.id),
-        tooltip=f"Aspect: {measurand.aspect.name}"
-    )
-
-    dot.edge(
-        meas_node,
-        aspect_node,
-        label="has result",
-        color="#1E88E5"
-    )
+        dot.edge(
+            meas_node,
+            aspect_node,
+            label="has result",
+            color="#1E88E5"
+        )
 
     # ---- PARAMETERS ----
     for param in measurand.parameters:
@@ -589,6 +629,7 @@ def measurand(measurand_id):
     return render_template(
         "measurand.html",
         measurand=measurand,
+        result_aspect=result_aspect,
         graph=dot.source
     )
 
@@ -625,12 +666,12 @@ def aspect(aspect_id):
         
         dot.node(
             scale_node,
-            label=f"{scale.unit.name}",
+            label=scale.unit_label,
             shape="ellipse",
             style="filled",
             fillcolor="#C8E6C9",
             URL=url_for("main.scale", scale_id=scale.id),
-            tooltip=f"Scale: {scale.unit.name}"
+            tooltip=f"Scale: {scale.unit_label}"
         )
 
         dot.edge(aspect_node, scale_node, color="#C8E6C9")
@@ -733,12 +774,12 @@ def quantity_object_detail(aspect_id, scale_id):
 
         dot.node(
             scale_node,
-            label=f"({qo.scale.scale_type}) {qo.scale.unit.name or qo.scale.unit.symbol}",
+            label=f"({qo.scale.scale_type}) {qo.scale.unit_label}",
             shape="ellipse",
             style="filled",
             fillcolor="#C8E6C9",
             URL=url_for("main.scale", scale_id=qo.scale.id),
-            tooltip=f"Scale: {qo.scale.unit.name or qo.scale.unit.symbol}"
+            tooltip=f"Scale: {qo.scale.unit_label}"
         )
         
         dot.edge(
@@ -775,6 +816,8 @@ def quantity_object_detail(aspect_id, scale_id):
                 "aspect_id": target.dst_aspect_id,
             }
         )
+        if dst_qo is None:
+            continue
         target_node = f"qo_{dst_qo.aspect_id}_{dst_qo.scale_id}"
         dot.node(
             target_node,
@@ -795,7 +838,7 @@ def quantity_object_detail(aspect_id, scale_id):
         )
     return render_template("quantity_object_detail.html", quantity_object=qo, graph=dot.source)
 
-@bp.route("/scale/<string:scale_id>/", methods=["GET", "POST"])
+@bp.route("/scale/<string:scale_id>/")
 def scale(scale_id):
 
     scale = get_or_404(Scale, scale_id)
@@ -809,12 +852,12 @@ def scale(scale_id):
 
     dot.node(
         scale_node,
-        label=f"({scale.scale_type}) {scale.unit.name or scale.unit.symbol}",
+        label=f"({scale.scale_type}) {scale.unit_label}",
         shape="ellipse",
         style="filled",
         fillcolor="#C8E6C9",
         URL=url_for("main.scale", scale_id=scale.id),
-        tooltip=f"Scale: {scale.unit.name or scale.unit.symbol}"
+        tooltip=f"Scale: {scale.unit_label}"
     )
 
     # ---- UNIT ----
@@ -868,7 +911,7 @@ def scale(scale_id):
 
                 dot.node(
                     target_node,
-                    label=f"({target.dst_scale.scale_type}) {target.dst_scale.unit.name}",
+                    label=f"({target.dst_scale.scale_type}) {target.dst_scale.unit_label}",
                     shape="ellipse",
                     style="filled",
                     fillcolor="#E1BEE7",
@@ -910,7 +953,7 @@ def scale(scale_id):
 
                 dot.node(
                     target_node,
-                    label=f"({target.dst_scale.scale_type}) {target.dst_scale.unit.name}",
+                    label=f"({target.dst_scale.scale_type}) {target.dst_scale.unit_label}",
                     shape="ellipse",
                     style="filled",
                     fillcolor="#E1BEE7",
@@ -996,7 +1039,7 @@ def scale(scale_id):
     )
 
 
-@bp.route("/unit/<string:unit_id>/", methods=["GET", "POST"])
+@bp.route("/unit/<string:unit_id>/")
 def unit(unit_id):
     u = get_or_404(Unit, unit_id)
     return render_template("unit.html", unit=u)
@@ -1075,7 +1118,7 @@ def modelTaxonomyMeasurand():
 
 @bp.route("/model/relations")
 def modelRelations():
-    models = [KcdbCmc, Measurand]
+    models = [KcdbCmc, MeasurandTaxon]
     excludes = ['Taxon', 'Aspect', 'Parameter', 'ClassifierTag']
     graph = generate_data_model_diagram(models, excludes=excludes)
     return render_template("diagram.html", graph=graph)

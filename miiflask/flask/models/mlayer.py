@@ -316,6 +316,13 @@ class Scale(Base):
     )
 
     @property
+    def unit_label(self):
+        """Display label: unit name, else unit symbol, else the scale's own name or id."""
+        if self.unit is not None and (self.unit.name or self.unit.symbol):
+            return self.unit.name or self.unit.symbol
+        return self.name or self.ml_name or self.id
+
+    @property
     def conversions(self):
         return [item for item in self.source_conversion_casts if not item.is_cast]
 

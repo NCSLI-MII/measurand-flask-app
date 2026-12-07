@@ -8,16 +8,7 @@
             <b>Identifier: </b> {{ unit.id }} </br>
             <b>Name: </b> {{ unit.name }} </br>
             <b>Symbol: </b> {{ unit.symbol }} </br>
-            <b>Reference: </b> 
-                {% if unit.reference %}
-                    {% if unit.reference.startswith('http') %}
-                        <td><a href="{{ unit.reference }}">{{ unit.reference }}</a></td>
-                    {% else %}
-                    <td>{{ unit.reference }}</td>
-                    {% endif %}
-                {% else %}
-                    <td></td>
-                {% endif %}
+            <b>Sources: </b> {{ unit.sources | linkify }} </br>
         </div>
     </div>
 {% endblock %}

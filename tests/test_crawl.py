@@ -1,0 +1,112 @@
+"""
+Crawler protection: every public page, and every link on it, must work.
+
+* Every GET rule on the main and api blueprints is requested with parameters
+  from tests/fixtures.IDS. A new route whose parameters are not in IDS fails
+  the test, so it cannot ship untested.
+* Starting from those pages, every same-origin link (``href`` and the ``URL``
+  attributes of the Graphviz diagrams) is followed. Each must return 200: no
+  5xx, no 404 and no redirect (links should be canonical).
+
+The crawl runs against the minimal dataset and against the full database
+seeded from the pinned resources (tests/seeded.py). /admin is excluded (it is
+off in production and its filter/sort URLs are unbounded; see test_admin.py).
+"""
+
+import re
+import unittest
+from collections import deque
+
+from tests.fixtures import IDS, make_app, seed_minimal
+from tests.seeded import json_database
+
+PUBLIC_BLUEPRINTS = {"main", "api"}
+LINK = re.compile(r'(?:href|URL)="([^"#]*)')
+SKIP_PREFIXES = ("/admin", "/static")
+
+
+def route_urls(app) -> tuple[list[str], list[str]]:
+    """(urls for every public GET rule, rules whose parameters are not in IDS)."""
+    urls, uncovered = [], []
+    with app.test_request_context():
+        from flask import url_for
+
+        for rule in app.url_map.iter_rules():
+            if rule.endpoint.split(".")[0] not in PUBLIC_BLUEPRINTS or "GET" not in rule.methods:
+                continue
+            missing = rule.arguments - IDS.keys()
+            if missing:
+                uncovered.append(f"{rule.rule} (needs {sorted(missing)})")
+                continue
+            urls.append(url_for(rule.endpoint, **{name: IDS[name] for name in rule.arguments}))
+    return urls, uncovered
+
+
+def crawl(client, start: list[str]) -> tuple[int, dict[str, int]]:
+    """Breadth-first crawl; returns (pages visited, {url: status} for non-200 responses)."""
+    seen, failures = set(), {}
+    queue = deque(start)
+    while queue:
+        url = queue.popleft()
+        if url in seen or not url.startswith("/") or url.startswith("//") or url.startswith(SKIP_PREFIXES):
+            continue
+        seen.add(url)
+        response = client.get(url)
+        if response.status_code != 200:
+            failures[url] = response.status_code
+            continue
+        if response.mimetype == "text/html":
+            queue.extend(link for link in LINK.findall(response.get_data(as_text=True)) if link not in seen)
+    return len(seen), failures
+
+
+def summary(failures: dict[str, int], limit: int = 20) -> str:
+    items = sorted(failures.items())
+    return f"{len(items)} failing URL(s): " + ", ".join(f"{u} -> {s}" for u, s in items[:limit])
+
+
+class CrawlMinimalTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = make_app()
+        seed_minimal(cls.app)
+        cls.client = cls.app.test_client()
+
+    def test_every_public_route_has_test_parameters(self):
+        _, uncovered = route_urls(self.app)
+        self.assertEqual(uncovered, [], "add the parameter to tests/fixtures.IDS")
+
+    def test_every_public_route_responds(self):
+        urls, _ = route_urls(self.app)
+        failures = {url: s for url in urls if (s := self.client.get(url).status_code) != 200}
+        self.assertEqual(failures, {}, summary(failures))
+
+    def test_crawl(self):
+        urls, _ = route_urls(self.app)
+        visited, failures = crawl(self.client, ["/", *urls])
+        self.assertEqual(failures, {}, summary(failures))
+        self.assertGreater(visited, len(urls))
+
+
+class CrawlFullSeedTest(unittest.TestCase):
+    """Crawl the database init.sh would deploy (about 12k pages, under a minute)."""
+
+    @classmethod
+    def setUpClass(cls):
+        db, rc = json_database()
+        if rc != 0:
+            raise AssertionError(f"dbinit.py json failed (exit {rc})")
+        cls.app = make_app(f"sqlite:///{db}")
+        cls.client = cls.app.test_client()
+
+    def test_crawl(self):
+        start = ["/"] + [rule.rule for rule in self.app.url_map.iter_rules()
+                         if rule.endpoint.split(".")[0] in PUBLIC_BLUEPRINTS
+                         and "GET" in rule.methods and not rule.arguments]
+        visited, failures = crawl(self.client, start)
+        self.assertEqual(failures, {}, summary(failures))
+        self.assertGreater(visited, 5000)
+
+
+if __name__ == "__main__":
+    unittest.main()

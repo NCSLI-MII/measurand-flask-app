@@ -25,8 +25,11 @@ from marshmallow import fields
 from marshmallow_sqlalchemy import SQLAlchemyAutoSchema
 from marshmallow_sqlalchemy.fields import Nested
 
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 import re
+
+if TYPE_CHECKING:
+    from miiflask.flask.models.mlayer import Aspect
 
 # MII Taxonomy Model
 # Attempt to model MII Taxon

@@ -88,6 +88,11 @@ Each item below is one GitHub issue and one branch (`<issue#>-<slug>`). Merge th
   - read-only routes that accept POST.
 - Fix the admin views: the CMCView action, the stale `ScaleView` columns and the dead views.
 - Add 404/500 error handlers and a `robots.txt`.
+- Consolidate CI into one workflow, `ci.yml`, replacing `validation.yml`, `validation-pip.yml` and `docker-compose.yml`:
+  - `lint`: requirements.txt in sync with uv.lock, ruff error-class rules (undefined names and syntax errors: the bugs this audit found), pip-audit (non-blocking);
+  - `test`: the full suite twice, installed from `uv.lock` and from `requirements.txt` (the pip job used to run only three test files);
+  - `docker`: compose build, healthy start, smoke test of the main pages, a 404 and admin disabled.
+- Add Dependabot for GitHub Actions version bumps.
 
 **Done when:** the crawl tests pass on both the minimal and the full dataset.
 

@@ -18,6 +18,8 @@ uv sync --locked --all-groups                      # dev environment (CI uses th
 # Tests are stdlib unittest, not pytest. CI runs with FLASK_CONFIG=test.
 FLASK_CONFIG=test uv run python -m unittest discover -v
 FLASK_CONFIG=test uv run python -m unittest tests.test_dbinit
+FLASK_CONFIG=test uv run python -m unittest tests.test_routes_main tests.test_routes_api tests.test_admin   # fast, minimal data
+uv run ruff check --isolated --select E9,F63,F7,F82,F811 .   # the CI lint (error-class rules only)
 FLASK_CONFIG=test uv run python -m unittest tests.test_quantity_object_serialization.QuantityObjectCordraSerializationTestCase.<test_name>
 
 # Seed resources + DB (pins: resources.lock.json — repo, tag, URL, content sha256 per source)
@@ -50,7 +52,18 @@ files move or are renamed, update `SEEDER_PATHS` / `SEEDER_EXCLUDE` in `scripts/
 `requirements.txt` is generated from `uv.lock` (for a legacy Ansible deployment); CI fails if it drifts. After
 changing dependencies: `uv lock`, then
 `uv export --format requirements-txt --no-hashes --no-dev -o requirements.txt` (the pre-commit hook does this and
-adds the header comment). `ruff` is a dev dependency but has no project config.
+adds the header comment). `ruff` is a dev dependency with no project config; CI runs it with `--isolated` and
+error-class rules only.
+
+**CI** is one workflow, `.github/workflows/ci.yml`: `lint` (lock/requirements sync, ruff errors, pip-audit),
+`test` (full suite twice: `uv sync --locked` and `pip install -r requirements.txt`), `docker` (compose build, healthy
+start, page smoke test). `publish-docker.yml` publishes to GHCR. Dependabot bumps action versions weekly.
+
+**Endpoint tests**: `tests/fixtures.py` has `make_app()` (Jinja `StrictUndefined`, so a template using a removed model
+attribute fails) and `seed_minimal()` (includes a taxon without a result aspect, a scale without a unit, and a
+conversion whose destination has no QuantityObject). `tests/test_crawl.py` requests every `main`/`api` GET rule with
+parameters from `fixtures.IDS` (a new route needs its parameter added there) and follows every link, requiring 200
+(no redirects) on the minimal data and on the full seeded DB. `tests/seeded.py` seeds the full databases once per run.
 
 ## Architecture
 

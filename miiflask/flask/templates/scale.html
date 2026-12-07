@@ -1,16 +1,18 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<h1 class="title">{% block title %} Scale: ({{ scale.scale_type }}) {{ scale.unit.name }} {% endblock %}</h1>
+<h1 class="title">{% block title %} Scale: ({{ scale.scale_type }}) {{ scale.unit_label }} {% endblock %}</h1>
     <div class="content">
         <div class="scale">
             <a href="{{ url_for('api.api_scale', scale_id=scale.id) }}">JSON</a></td></br>
             <b>Identifier: </b> {{ scale.id }} </br>
             <b>Scale type: </b> {{ scale.scale_type}} </br>
-            <b>Unit: </b> <a href="/unit/{{ scale.unit.id }}">{{ scale.unit.name or scale.unit.symbol }}</a> </br>
+            <b>Unit: </b>
+            {% if scale.unit %}<a href="{{ url_for('main.unit', unit_id=scale.unit.id) }}">{{ scale.unit_label }}</a>{% endif %}
+            </br>
             <b>Associated aspects:</b></br>
             {% for aspect in scale.aspects %}
-                <a href="/aspect/{{ aspect.id }}">{{ aspect.id }}: {{ aspect.name }}</a></br>
+                <a href="{{ url_for('main.aspect', aspect_id=aspect.id) }}">{{ aspect.id }}: {{ aspect.name }}</a></br>
             {% endfor %}
         </div>
     </div>
