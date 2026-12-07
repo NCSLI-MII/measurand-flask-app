@@ -1,0 +1,18 @@
+# Keep the build context to what the image needs. The seed resources are
+# fetched and verified inside the build (init.sh --fetch-only), never copied
+# from the host, so a stale local resources/repo cannot leak into an image.
+.git
+.github
+.vscode
+.venv
+venv
+**/__pycache__
+**/*.py[cod]
+.pre-commit-config.yaml
+archive/
+tests/
+resources/repo/
+instance-data/
+data/
+*.db
+*.sqlite

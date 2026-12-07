@@ -20,8 +20,9 @@ FLASK_CONFIG=test uv run python -m unittest discover -v
 FLASK_CONFIG=test uv run python -m unittest tests.test_validate_db_json
 FLASK_CONFIG=test uv run python -m unittest tests.test_quantity_object_serialization.QuantityObjectCordraSerializationTestCase.<test_name>
 
-# Initialize the app DB: downloads pinned taxonomy + m-layer tarballs into resources/repo/, then runs dbinit_sqldump.py
-sh init.sh /tmp/miiflask            # add a second arg `true` to wipe the data dir first
+# Seed resources + DB (init.sh is the single source of the data pins: URLs, tags, content sha256)
+sh init.sh --fetch-only                          # fetch + verify into resources/repo/ (needed by some tests)
+PYTHON="uv run python" sh init.sh /tmp/miiflask  # seed if needed; --force to re-seed
 uv run python dbinit_sqldump.py json --json-dir resources/repo/m-layer/source/json \
     --sqlite "$APP_DATA_DIR/miiflask.db" --drop-create \
     --taxonomy-xml resources/repo/measurand-taxonomy/MeasurandTaxonomyCatalog.xml --skip-taxonomy-roundtrip
@@ -31,11 +32,18 @@ APP_DATA_DIR=/tmp/miiflask uv run gunicorn -w 1 wsgi:application    # http://127
 docker compose up --build
 ```
 
-Several tests (`test_validate_db_json`, `test_quantity_object_cordra_db_serialization`) need the upstream data
-checked out at `resources/repo/m-layer` and `resources/repo/measurand-taxonomy` (git-ignored; created by `init.sh`,
-or CI checks out tags `v1.1.0` and `v0.3.0-beta`). Keep those versions in sync between `init.sh` and
-`.github/workflows/validation.yml`. The files directly under `resources/m-layer`, `resources/measurand-taxonomy`
-and `resources/kcdb` are older committed snapshots, not what init/tests use.
+Several tests (`test_validate_db_json`, `test_quantity_object_cordra_db_serialization`) need the pinned data in
+`resources/repo/` (git-ignored). They go through `tests/resources.py::require_resources`, which skips locally
+and fails when `MIIFLASK_REQUIRE_RESOURCES=1` (set in CI). CI and the Docker build all fetch via
+`init.sh --fetch-only`, so never pin versions anywhere else. The files directly under `resources/m-layer`,
+`resources/measurand-taxonomy` and `resources/kcdb` are older committed snapshots, not what init/tests use.
+
+**Re-seed model** (`docs/deployment.md`): `init.sh <DATA_DIR>` runs on every container start and re-seeds only
+when `miiflask.db.pin` differs from the expected stamp (data pins + ORM DDL hash + seeder code hash +
+`MIIFLASK_SEED_TOKEN`; see `scripts/seed_stamp.py`). It builds `miiflask.db.new.<pid>`, verifies it, and swaps
+it in, keeping `.prev`. Consequences: any change under `miiflask/flask/models/` that alters DDL, or any edit to
+`dbinit_sqldump.py` / `miiflask/mappers/`, triggers a production re-seed on deploy. If seeding files move or
+are renamed, update `SEEDER_PATHS` in `scripts/seed_stamp.py`.
 
 `requirements.txt` is generated from `uv.lock` (for a legacy Ansible deployment); CI fails if it drifts. After
 changing dependencies: `uv lock`, then

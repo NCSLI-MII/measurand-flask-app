@@ -19,24 +19,19 @@ jobs:
     timeout-minutes: 10
     env:
       FLASK_CONFIG: test
+      MIIFLASK_REQUIRE_RESOURCES: "1"   # resource-dependent tests fail instead of skipping
     steps:
       - uses: actions/checkout@v5
 
-      - name: Checkout taxonomy
-        uses: actions/checkout@v5
+      # Pins (URLs, tags, checksums) live in init.sh
+      - name: Cache seed resources
+        uses: actions/cache@v4
         with:
-          repository: NCSLI-MII/measurand-taxonomy
-          path: resources/repo/measurand-taxonomy
-          ref: v0.3.0-beta
-          fetch-depth: 1
+          path: resources/repo
+          key: seed-resources-${{ hashFiles('init.sh', 'scripts/fetch_resources.py') }}
 
-      - name: Checkout mlayer
-        uses: actions/checkout@v5
-        with:
-          repository: NCSLI-MII/m-layer
-          path: resources/repo/m-layer
-          ref: v1.1.0
-          fetch-depth: 1
+      - name: Fetch and verify seed resources
+        run: PYTHON=python3 sh init.sh --fetch-only
 
       - name: Install uv
         uses: astral-sh/setup-uv@v4

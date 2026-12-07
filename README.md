@@ -81,44 +81,19 @@ mkdir -p "$APP_DATA_DIR"
 ```
 
 ### Initializing the database with init.sh
-The init.sh script downloads the configured versions of the MII measurand taxonomy and M-Layer data, places them under resources/repo, and initializes the SQLite database.
-Basic usage:
+`init.sh` holds the pinned versions (URLs, tags and content checksums) of the MII measurand taxonomy and the M-Layer data. It fetches and verifies them into `resources/repo/`, then seeds the SQLite database. It is safe to run on every start: it re-seeds only when the database is missing or was built from different pins, models or seeding code. See [docs/deployment.md](docs/deployment.md) for the deployment scenarios and Azure guidance.
 
 ```bash
-sh init.sh <PATH>
+sh init.sh <PATH>              # seed PATH/miiflask.db if needed (relative paths are fine)
+sh init.sh <PATH> --force      # re-seed regardless
+sh init.sh --fetch-only        # fetch and verify resources only
+sh init.sh --check             # verify resources already present, never download
+PYTHON="uv run python" sh init.sh /tmp/miiflask   # use the uv environment
 ```
 
-Example:
+For example, `sh init.sh /tmp/miiflask` creates `/tmp/miiflask/miiflask.db`, plus a stamp `/tmp/miiflask/miiflask.db.pin` recording what the database was built from.
 
-```bash
-sh init.sh /tmp/miiflask
-```
-
-This initializes:
-`/tmp/miiflask/miiflask.db`
-
-To remove the existing data directory and reinitialize the database:
-
-
-```bash
-sh init.sh <PATH> true
-```
-Example:
-
-```bash
-sh init.sh /tmp/miiflask true
-```
-
-Depending on the shell and platform, the second argument is expected to be the string true.
-The script should set:
-
-```bash
-export APP_DATA_DIR="$DATA_DIR"
-```
-
-so child processes invoked by the script, such as database initialization scripts, see the correct application data directory.
-
-A typical initialization command inside init.sh for the JSON-based deployment path is:
+The seeding command that init.sh runs (JSON-based deployment path) is equivalent to:
 
 ```bash
 python dbinit_sqldump.py json \
@@ -415,70 +390,35 @@ python import_mlayer.py both \
 - Compare both databases with import_mlayer.py.
 - If the JSON importer is correct, initialize the application database using the JSON path.
 - Use the JSON path for deployment.
-- Updating data sources for deployment
-- The deployment data source versions are configured in init.sh.
 
-The relevant variables are:
+### Updating data sources for deployment
 
-
-```ini
-NAME1=measurand-taxonomy
-VERSION1=0.3.0-beta
-
-NAME2=m-layer
-VERSION2=0.5.0-beta.1
-```
-
-Copy
-
-These are used to build GitHub archive URLs:
-
-```ini
-URL1="https://github.com/NCSLI-MII/$NAME1/archive/refs/tags/v$VERSION1.tar.gz"
-URL2="https://github.com/NCSLI-MII/$NAME2/archive/refs/tags/v$VERSION2.tar.gz"
-```
-
-Copy
-
-To update the deployment data source versions:
-
-1. Confirm the new measurand taxonomy release tag exists.
-2. Confirm the new M-Layer release tag exists.
-3. Update `VERSION1` and/or `VERSION2` in `init.sh`.
-4. Run initialization locally using a clean data directory.
-5. Confirm the database initializes successfully.
-6. Run the Flask application locally against the newly initialized database.
-7. Perform application smoke tests.
-8. Commit the updated `init.sh`.
-9. Create an application release following the release process below.
-
-Example change:
+The deployment data source versions are pinned in `init.sh`, which is used by local runs, CI and the Docker build:
 
 ```sh
-NAME1=measurand-taxonomy
-VERSION1=0.4.0-beta
-
-NAME2=m-layer
-VERSION2=0.6.0-beta
+TAXONOMY_TAG=v0.3.0-beta            # NCSLI-MII/measurand-taxonomy
+TAXONOMY_XML_SHA256=...
+MLAYER_TAG=v1.1.0                   # NCSLI-MII/m-layer (JSON + SQL dump)
+MLAYER_MANIFEST_SHA256=...
+MLAYER_SQL_DUMP_SHA256=...
 ```
 
-The deployment path should continue to use M-Layer JSON data:
-
-```sh
-python dbinit_sqldump.py json \
-    --json-dir "resources/repo/m-layer/source/json" \
-    --sqlite "$DATA_DIR/miiflask.db" \
-    --drop-create \
-    --taxonomy-xml "resources/repo/measurand-taxonomy/MeasurandTaxonomyCatalog.xml"
-```
-
-Do not switch deployment to SQL dump unless there is a specific testing or migration reason to do so. JSON is the preferred deployment input because it follows the official API-style data source.
-Recommended local verification before deployment
-After updating data source versions in init.sh, run a full clean initialization locally:
+To bump a pin, change the tag and print the new checksums (full steps in [docs/deployment.md](docs/deployment.md#releasing-new-data-scenario-2)):
 
 ```bash
-rm -rf ./instance-data
-sh init.sh ./instance-data true
+python scripts/fetch_resources.py hash \
+    --url https://github.com/NCSLI-MII/m-layer/archive/refs/tags/<tag>.tar.gz \
+    source/json/manifest.json source/sqldump/m_layer.dmp
+```
+
+Deploying an image with new pins re-seeds automatically. Deployment uses the M-Layer JSON data; the SQL dump from the same tag is for testing and comparison.
+
+Recommended local verification after updating the pins:
+
+```bash
+sh init.sh --fetch-only            # verifies every collection in m-layer's manifest.json
+uv run python -m unittest discover
+sh init.sh ./instance-data --force
 ```
 Set the application data directory:
 
@@ -510,29 +450,17 @@ Recommended checks:
 - administration views load if enabled.
 
 ## Running with Docker
-Data persistence uses Docker volumes. Either define a named volume manually or use Docker Compose.
-Example using a named volume:
+The image contains the pinned seed resources, so the first start seeds the database without network access. The database lives in `APP_DATA_DIR` (default `/home/data/mii`); mount persistent storage there.
 
 ```bash
-docker pull ghcr.io/ncsli-mii/measurand-flask-app:main
+docker pull ghcr.io/ncsli-mii/measurand-flask-app:<tag>
 docker volume create sqlite_data
-docker run -it -p 8000:8000 -v sqlite_data:/data ghcr.io/ncsli-mii/measurand-flask-app:main
+docker run -it -p 8000:8000 -v sqlite_data:/home/data/mii ghcr.io/ncsli-mii/measurand-flask-app:<tag>
 ```
-Then open:
 
-http://127.0.0.1:8000
+Then open http://127.0.0.1:8000. With Docker Compose: `docker compose up --build`.
 
-Using Docker Compose:
-
-docker compose build
-docker compose up
-The container should set or rely on an application data directory such as:
-
-
-`/data`
-The initialized database should be located at:
-
-`/data/miiflask.db`
+Azure App Service settings, re-seeding (`MIIFLASK_SEED_TOKEN`) and the deployment scenarios are described in [docs/deployment.md](docs/deployment.md).
 
 ## Development
 Developing the application now relies on uv to improve depenency requirements. 
@@ -585,7 +513,7 @@ uv run python -m unittest discover
 #End to end testing
 # End-to-end: init script + app boot
 rm -rf /tmp/miiflask-scratch && mkdir -p /tmp/miiflask-scratch
-APP_DATA_DIR=/tmp/miiflask-scratch uv run ./init.sh
+PYTHON="uv run python" sh init.sh /tmp/miiflask-scratch
 
 # Smoke-test the Flask app starts
 APP_DATA_DIR=/tmp/miiflask-scratch FLASK_CONFIG=production \
@@ -624,24 +552,12 @@ git checkout -b release/0.4.0-beta
 
 The release also updates deployed data sources, the updated the data versions should already have been merged from a development branch.
 
-`init.sh`
-
-For example:
-
-```ini
-   NAME1=measurand-taxonomy
-   VERSION1=0.4.0-beta
-
-   NAME2=m-layer
-   VERSION2=0.6.0-beta
-```
-Copy
+`init.sh` (`TAXONOMY_TAG`, `MLAYER_TAG` and their checksums; see "Updating data sources for deployment").
 
 5. Run a clean local initialization.
 
 ```sh
-rm -rf ./instance-data
-sh init.sh ./instance-data true
+sh init.sh ./instance-data --force
 ```
 
 6. Run the application locally.
@@ -695,7 +611,7 @@ Confirm the database exists:
 If it does not exist, rerun initialization:
 
 
-`sh init.sh "$APP_DATA_DIR" true`
+`sh init.sh "$APP_DATA_DIR"`
 
 or initialize manually:
 
@@ -751,15 +667,12 @@ Review the logged table counts, key mismatches, and field mismatches.
 Reinitialize from scratch
 
 ```
-rm -rf "$APP_DATA_DIR"
-mkdir -p "$APP_DATA_DIR"
-sh init.sh "$APP_DATA_DIR" true
+sh init.sh "$APP_DATA_DIR" --force   # previous database kept as miiflask.db.prev
 ```
 
 A few notes based on the current code state:
 
-- The current `init.sh` already downloads `measurand-taxonomy` and `m-layer`, then runs `dbinit_sqldump.py json` against `resources/repo/m-layer/source/json`.
-- The current `dbinit_sqldump.py` has the JSON and SQL-dump import paths, but its taxonomy import function needs to be wired correctly to the SQLite path and to `TaxonomyMapper`.
+- `init.sh` fetches the pinned `measurand-taxonomy` and `m-layer` releases, verifies them, then runs `dbinit_sqldump.py json` against `resources/repo/m-layer/source/json`.
 - `import_mlayer.py` is better suited for local importer validation and SQL-vs-JSON comparison, while `dbinit_sqldump.py` is the right script to initialize the actual Flask application database.
 - Deployment should use JSON data. SQL dump import should remain useful for testing, validation, or migration comparison.
 

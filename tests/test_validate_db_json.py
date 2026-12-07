@@ -24,6 +24,8 @@ from miiflask.mappers.mlayer_json_mapper import (
     MlayerJsonMapper,
 )
 
+from tests.resources import MLAYER_JSON_DIR, TAXONOMY_XML, require_resources
+
 from miiflask.mappers.taxonomy_mapper_v2 import (
     TaxonomyMapper,
     ValidationError,
@@ -32,28 +34,16 @@ from miiflask.mappers.taxonomy_mapper_v2 import (
 
 class ValidateDbTestCase(unittest.TestCase):
     def setUp(self):
+        self.mlayer_json_dir = MLAYER_JSON_DIR
+        self.taxonomy_xml = TAXONOMY_XML
+        require_resources(self, self.mlayer_json_dir, self.taxonomy_xml)
+
         self.tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmpdir.cleanup)
         self.data_dir = Path(self.tmpdir.name)
         self.sqlite_path = self.data_dir / "miiflask.db"
 
-        self.mlayer_json_dir = Path("resources/repo/m-layer/source/json")
-        self.taxonomy_xml = Path(
-            "resources/repo/measurand-taxonomy/MeasurandTaxonomyCatalog.xml"
-        )
-
-    def tearDown(self):
-        self.tmpdir.cleanup()
-
     def test_validate(self):
-        self.assertTrue(
-            self.mlayer_json_dir.exists(),
-            f"M-Layer JSON directory does not exist: {self.mlayer_json_dir}",
-        )
-
-        self.assertTrue(
-            self.taxonomy_xml.exists(),
-            f"Taxonomy XML file does not exist: {self.taxonomy_xml}",
-        )
 
         mlayer_config = MlayerJsonImportConfig(
             json_dir=self.mlayer_json_dir,

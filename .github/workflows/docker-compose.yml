@@ -1,38 +1,34 @@
 name: Docker compose action
-on: 
+on:
   pull_request:
-    branchs: [main]
+    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
-    steps: 
-      - uses: actions/checkout@v4.2.2
+    steps:
+      - uses: actions/checkout@v5
 
-      - name: Create directories
-        run: |
-          mkdir -p resources/repo/measurand-taxonomy
-          mkdir -p resources/repo/m-layer
-          mkdir var
-      - name: Checkout taxonomy
-        uses: actions/checkout@v5
-        with: 
-          repository: NCSLI-MII/measurand-taxonomy
-          path: resources/repo/measurand-taxonomy 
-
-      - name: Checkout mlayer
-        uses: actions/checkout@v5
-        with: 
-          repository: NCSLI-MII/m-layer
-          path: resources/repo/m-layer 
-      
       - name: Build container
         run: docker compose build
 
-      - name: Start service
-        run: docker compose up -d
+      # --wait blocks until the container healthcheck passes (seeding included)
+      - name: Start service and wait for healthy
+        run: docker compose up -d --wait --wait-timeout 600
+
+      - name: Smoke test
+        run: curl --fail --silent --show-error http://127.0.0.1:8000/ > /dev/null
+
+      - name: Container logs
+        if: always()
+        run: docker compose logs
 
       - name: Stop service
-        run: docker compose down
+        if: always()
+        run: docker compose down -v

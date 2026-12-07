@@ -10,34 +10,42 @@ Each item below is one GitHub issue and one branch (`<issue#>-<slug>`). Merge th
 
 ## Decisions
 
-- **Seed data** is pinned by release tag of `NCSLI-MII/m-layer` and `NCSLI-MII/measurand-taxonomy`. The pins are verified by the tarball sha256 and by m-layer's `source/json/manifest.json`. JSON (`source/json`) is used for deployment. The SQL dump (`source/sqldump/m_layer.dmp`, taken from the same pinned tarball) is used for comparison and testing.
+- **Seed data** is pinned by release tag of `NCSLI-MII/m-layer` and `NCSLI-MII/measurand-taxonomy`. The pins live in `init.sh` (URL, tag, and sha256 of file contents rather than tarball bytes), and every file listed in m-layer's `source/json/manifest.json` is checked against it. JSON (`source/json`) is used for deployment. The SQL dump (`source/sqldump/m_layer.dmp`, taken from the same pinned tarball) is used for comparison and testing.
 - **Seeding script:** `dbinit.py` is the only one, with subcommands `json`, `sql-dump` and `compare`. The legacy scripts are removed.
 - **KCDB** is deferred. It becomes an opt-in `dbinit.py --kcdb` step that loads the committed `resources/kcdb` data. The pages must not fail when KCDB is empty.
 - **Cordra PATCH** (`/api/represented_quantity/<a>/<s>/cordra/`) is registered only when `ENABLE_API_WRITES` is set. It is off in production.
+- **Re-seeding** is always a complete rebuild, never an in-place update. `init.sh` runs on every start and re-seeds automatically when the database stamp (data pins, schema, seeder code, `MIIFLASK_SEED_TOKEN`) changes. The swap is atomic and keeps `.prev`. See `docs/deployment.md`.
 
 ## 1. Pinned resources
 
-- `resources.lock.json` holds the repo, tag, tarball URL and sha256 for each source.
+- `init.sh` is the single source of the pins: URL, tag and content sha256 for each source.
+  - `sh init.sh --fetch-only` fetches and verifies the resources.
+  - `sh init.sh --check` verifies only.
 - `scripts/fetch_resources.py` uses only the standard library and does the following:
-  - downloads each tarball, verifies it and extracts it into `resources/repo/`;
-  - checks the m-layer `manifest.json`;
-  - is idempotent, using a stamp file;
-  - `--check` only verifies;
-  - `--update <name> <tag>` bumps a pin.
-- `init.sh` and every workflow use the fetch script instead of `wget` or `actions/checkout` of the data repos. Workflows that currently track upstream `main` are pinned, and the `branchs:` typo is fixed.
+  - downloads each tarball, extracts it safely into `resources/repo/` and verifies the file checksums;
+  - checks every collection in the m-layer `manifest.json`;
+  - is idempotent, using a `.pin` file;
+  - its `hash` command prints the new checksums when a tag is bumped.
+- Every workflow uses `init.sh --fetch-only` instead of checking out the data repos. Workflows that tracked upstream `main` are pinned, and the `branchs:` typo is fixed.
+- Re-seeding: `init.sh <DATA_DIR>` stamps the database (`scripts/seed_stamp.py`), re-seeds atomically when the stamp changes, and supports `--force` and `MIIFLASK_SEED_TOKEN`. `entrypoint.sh` runs it on every start.
 - Docker changes:
   - add a `.dockerignore`;
   - fetch the resources in the builder stage, so the first start works offline;
+  - drop `wget` from the runtime image;
   - mount the compose volume at `/home/data/mii`, the real `APP_DATA_DIR`;
   - use `FLASK_CONFIG` instead of `FLASK_ENV`.
 - Tests that need the resources skip with a clear message when the data is absent. In CI (`MIIFLASK_REQUIRE_RESOURCES=1`) they fail instead.
+- `docs/deployment.md` describes the deployment scenarios and gives the Azure App Service guidance.
 
-**Done when:** after a fresh clone, `python scripts/fetch_resources.py` followed by the test suite passes. The CI and Docker builds use the same pins.
+**Done when:**
+- After a fresh clone, `sh init.sh --fetch-only` followed by the test suite passes.
+- CI and Docker use the same pins.
+- The compose workflow reaches a healthy container.
 
 ## 2. One seeding script
 
 - Remove `dbinit.py` (old), `dbinit_validate.py`, `dump_schema.py`, `import_mlayer.py`, `archive/` and `miiflask/mappers/taxonomy_mapper.py`.
-- Rename `dbinit_sqldump.py` to `dbinit.py`. Its default paths come from the lock file. The comparator moves to `miiflask/mappers/compare.py`.
+- Rename `dbinit_sqldump.py` to `dbinit.py`. Its default paths point at the pinned copies in `resources/repo/`. The comparator moves to `miiflask/mappers/compare.py`.
 - Move the code duplicated between the JSON and SQL-dump mappers into `miiflask/mappers/common.py`.
 - Drop and create the schema once, in `dbinit.py`. The M-Layer mappers no longer drop the taxonomy or KCDB tables.
 - `--skip-taxonomy` takes effect, and the script returns a non-zero exit code on failure. Row counts are checked against `manifest.json`.
