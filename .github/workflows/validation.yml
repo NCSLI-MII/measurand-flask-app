@@ -23,12 +23,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # Pins (URLs, tags, checksums) live in init.sh
+      # Pins (repos, tags, checksums) live in resources.lock.json
       - name: Cache seed resources
         uses: actions/cache@v4
         with:
           path: resources/repo
-          key: seed-resources-${{ hashFiles('init.sh', 'scripts/fetch_resources.py') }}
+          key: seed-resources-${{ hashFiles('resources.lock.json', 'scripts/fetch_resources.py') }}
 
       - name: Fetch and verify seed resources
         run: PYTHON=python3 sh init.sh --fetch-only

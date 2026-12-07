@@ -29,7 +29,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: resources/repo
-          key: seed-resources-${{ hashFiles('init.sh', 'scripts/fetch_resources.py') }}
+          key: seed-resources-${{ hashFiles('resources.lock.json', 'scripts/fetch_resources.py') }}
 
       - name: Fetch and verify seed resources
         run: sh init.sh --fetch-only

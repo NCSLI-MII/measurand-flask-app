@@ -20,9 +20,10 @@ FLASK_CONFIG=test uv run python -m unittest discover -v
 FLASK_CONFIG=test uv run python -m unittest tests.test_validate_db_json
 FLASK_CONFIG=test uv run python -m unittest tests.test_quantity_object_serialization.QuantityObjectCordraSerializationTestCase.<test_name>
 
-# Seed resources + DB (init.sh is the single source of the data pins: URLs, tags, content sha256)
+# Seed resources + DB (pins: resources.lock.json — repo, tag, URL, content sha256 per source)
 sh init.sh --fetch-only                          # fetch + verify into resources/repo/ (needed by some tests)
 PYTHON="uv run python" sh init.sh /tmp/miiflask  # seed if needed; --force to re-seed
+python scripts/fetch_resources.py update m-layer <tag>   # re-pin: download, verify, rewrite lock entry; then commit
 uv run python dbinit_sqldump.py json --json-dir resources/repo/m-layer/source/json \
     --sqlite "$APP_DATA_DIR/miiflask.db" --drop-create \
     --taxonomy-xml resources/repo/measurand-taxonomy/MeasurandTaxonomyCatalog.xml --skip-taxonomy-roundtrip
@@ -35,7 +36,8 @@ docker compose up --build
 Several tests (`test_validate_db_json`, `test_quantity_object_cordra_db_serialization`) need the pinned data in
 `resources/repo/` (git-ignored). They go through `tests/resources.py::require_resources`, which skips locally
 and fails when `MIIFLASK_REQUIRE_RESOURCES=1` (set in CI). CI and the Docker build all fetch via
-`init.sh --fetch-only`, so never pin versions anywhere else. The files directly under `resources/m-layer`,
+`init.sh --fetch-only`. Never pin data versions or paths anywhere but `resources.lock.json`; code that needs a
+resource path reads its `paths` entry (`fetch_resources.py path NAME KEY`, `tests/resources.py::resource_path`). The files directly under `resources/m-layer`,
 `resources/measurand-taxonomy` and `resources/kcdb` are older committed snapshots, not what init/tests use.
 
 **Re-seed model** (`docs/deployment.md`): `init.sh <DATA_DIR>` runs on every container start and re-seeds only

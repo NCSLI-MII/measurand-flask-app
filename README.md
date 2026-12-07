@@ -81,7 +81,7 @@ mkdir -p "$APP_DATA_DIR"
 ```
 
 ### Initializing the database with init.sh
-`init.sh` holds the pinned versions (URLs, tags and content checksums) of the MII measurand taxonomy and the M-Layer data. It fetches and verifies them into `resources/repo/`, then seeds the SQLite database. It is safe to run on every start: it re-seeds only when the database is missing or was built from different pins, models or seeding code. See [docs/deployment.md](docs/deployment.md) for the deployment scenarios and Azure guidance.
+`init.sh` fetches the MII measurand taxonomy and M-Layer data versions pinned in `resources.lock.json`, verifies them into `resources/repo/`, then seeds the SQLite database. It is safe to run on every start: it re-seeds only when the database is missing or was built from different pins, models or seeding code. See [docs/deployment.md](docs/deployment.md) for the deployment scenarios and Azure guidance.
 
 ```bash
 sh init.sh <PATH>              # seed PATH/miiflask.db if needed (relative paths are fine)
@@ -393,22 +393,18 @@ python import_mlayer.py both \
 
 ### Updating data sources for deployment
 
-The deployment data source versions are pinned in `init.sh`, which is used by local runs, CI and the Docker build:
+The deployment data source versions are pinned in [`resources.lock.json`](resources.lock.json). Local runs, CI and the Docker build all use it:
 
-```sh
-TAXONOMY_TAG=v0.3.0-beta            # NCSLI-MII/measurand-taxonomy
-TAXONOMY_XML_SHA256=...
-MLAYER_TAG=v1.1.0                   # NCSLI-MII/m-layer (JSON + SQL dump)
-MLAYER_MANIFEST_SHA256=...
-MLAYER_SQL_DUMP_SHA256=...
-```
+| Resource | Repository | Used for |
+|---|---|---|
+| `measurand-taxonomy` | `NCSLI-MII/measurand-taxonomy` | `MeasurandTaxonomyCatalog.xml` |
+| `m-layer` | `NCSLI-MII/m-layer` | `source/json` (deployment), `source/sqldump/m_layer.dmp` (testing and comparison) |
 
-To bump a pin, change the tag and print the new checksums (full steps in [docs/deployment.md](docs/deployment.md#releasing-new-data-scenario-2)):
+Each entry records the tag, tarball URL and sha256 checksums of the key files. To move a resource to a new tag, run `update`, check, and commit the lock file (full steps in [docs/deployment.md](docs/deployment.md#releasing-new-data-scenario-2)):
 
 ```bash
-python scripts/fetch_resources.py hash \
-    --url https://github.com/NCSLI-MII/m-layer/archive/refs/tags/<tag>.tar.gz \
-    source/json/manifest.json source/sqldump/m_layer.dmp
+python scripts/fetch_resources.py update m-layer v1.2.0   # downloads, verifies, rewrites the lock entry
+python scripts/fetch_resources.py list                    # show current pins
 ```
 
 Deploying an image with new pins re-seeds automatically. Deployment uses the M-Layer JSON data; the SQL dump from the same tag is for testing and comparison.
@@ -552,7 +548,7 @@ git checkout -b release/0.4.0-beta
 
 The release also updates deployed data sources, the updated the data versions should already have been merged from a development branch.
 
-`init.sh` (`TAXONOMY_TAG`, `MLAYER_TAG` and their checksums; see "Updating data sources for deployment").
+`resources.lock.json` (see "Updating data sources for deployment").
 
 5. Run a clean local initialization.
 
@@ -572,7 +568,7 @@ gunicorn -w 1 wsgi
 8. Commit the release changes.
 
 ```sh
-git add miiflask/flask/config.py init.sh README.md
+git add miiflask/flask/config.py resources.lock.json README.md
 git commit -m "Prepare release 0.4.0-beta"
 ```
 

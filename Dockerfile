@@ -22,7 +22,7 @@ COPY . .
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev
 
-# Bake the pinned seed resources (pins live in init.sh) into the image so a
+# Bake the pinned seed resources (resources.lock.json) into the image so a
 # container can seed its database on first start without network access.
 RUN sh init.sh --fetch-only
 

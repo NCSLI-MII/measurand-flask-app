@@ -7,6 +7,8 @@ The app serves a read-mostly SQLite database, `$APP_DATA_DIR/miiflask.db`. It is
 
 Data is never updated in place. Each change of data is a complete re-seed from the pinned sources.
 
+The pins live in [`resources.lock.json`](../resources.lock.json). Each source has an entry with its repo, tag, tarball URL and sha256 checksums of the key files. `scripts/fetch_resources.py` fetches, verifies and updates them; local runs, CI and the Docker build all go through it, by way of `init.sh`.
+
 The same `init.sh` handles both deployment modes:
 
 | Mode | How `init.sh` runs |
@@ -19,7 +21,7 @@ The same `init.sh` handles both deployment modes:
 Next to the database, `init.sh` keeps a stamp, `miiflask.db.pin`, which records what the database was built from:
 
 ```
-measurand-taxonomy v0.3.0-beta <sha256 of MeasurandTaxonomyCatalog.xml>
+measurand-taxonomy v0.3.0-beta <sha256 of MeasurandTaxonomyCatalog.xml>     (from resources.lock.json)
 m-layer v1.1.0 <sha256 of manifest.json> <sha256 of m_layer.dmp>
 schema <sha256 of the ORM table DDL>
 seeder <sha256 of dbinit_sqldump.py and miiflask/mappers/>
@@ -48,7 +50,7 @@ In the container image, the pinned resources are fetched and verified at build t
 | # | Scenario | What changes | Re-seed? | What to do |
 |---|---|---|---|---|
 | 1 | App update: routes, templates, config, dependencies | New image | No: the stamp still matches | Deploy the new tag |
-| 2 | New data: a new taxonomy or m-layer tag | Pins in `init.sh`, so a new image | **Yes, automatic** (data line changes) | Bump the pins (below), release, deploy |
+| 2 | New data: a new taxonomy or m-layer tag | `resources.lock.json`, so a new image | **Yes, automatic** (data line changes) | Bump the pins (below), release, deploy |
 | 3 | Data model change: tables or columns | `miiflask/flask/models/`, so a new image | **Yes, automatic** (`schema` line changes) | Deploy the new tag |
 | 4 | Seeder or importer change that alters the data but not the tables | `dbinit_sqldump.py`, `miiflask/mappers/` | **Yes, automatic** (`seeder` line changes) | Deploy the new tag |
 | 5 | Roll back to an earlier image | Older pins, schema and seeder | **Yes, automatic** if they differ | Redeploy the earlier tag |
@@ -56,24 +58,27 @@ In the container image, the pinned resources are fetched and verified at build t
 | 7 | First deploy, a new environment, or an empty volume | No database | Yes | Deploy; the first start seeds |
 | 8 | App settings change only, other than the token | Settings | No | Azure restarts the app; `init.sh` finds the stamp current |
 
-Scenario 2 counts as an app release because the pins live in `init.sh`, inside the image. As a result, every image tag identifies exactly one dataset, and a rollback (scenario 5) restores the matching data automatically. A data-only release is a version bump plus the new pins; it needs no code changes.
+Scenario 2 counts as an app release because the lock file ships inside the image. As a result, every image tag identifies exactly one dataset, and a rollback (scenario 5) restores the matching data automatically. A data-only release is a version bump plus a changed `resources.lock.json`; it needs no code changes, and its PR diff shows only the data versions.
 
 A change to any seeding code (scenario 4), even a comment-only change in `miiflask/mappers/`, causes one re-seed. A re-seed is cheap (about 10–30 s), so this errs on the side of rebuilding.
 
 ### Releasing new data (scenario 2)
 
-1. In `init.sh`, set the new `TAXONOMY_TAG` or `MLAYER_TAG`.
-2. Print the new checksums and copy them into the matching `*_SHA256` variables:
+1. Re-pin the resource to its new tag:
    ```bash
-   python scripts/fetch_resources.py hash \
-       --url https://github.com/NCSLI-MII/m-layer/archive/refs/tags/<tag>.tar.gz \
-       source/json/manifest.json source/sqldump/m_layer.dmp
-   python scripts/fetch_resources.py hash \
-       --url https://github.com/NCSLI-MII/measurand-taxonomy/archive/refs/tags/<tag>.tar.gz \
-       MeasurandTaxonomyCatalog.xml
+   python scripts/fetch_resources.py update m-layer v1.2.0
+   python scripts/fetch_resources.py update measurand-taxonomy v0.4.0-beta
    ```
-3. Run `sh init.sh --fetch-only`, then the test suite. This verifies the files listed in m-layer's `manifest.json` against their checksums.
-4. Bump `VERSION`, open a PR, merge it and tag. Deploying the new image re-seeds automatically.
+   `update` does the following:
+   - downloads the tag;
+   - checks that every pinned file and named path still exists;
+   - recomputes the checksums and verifies every collection listed in m-layer's `manifest.json`;
+   - installs the result into `resources/repo/`;
+   - rewrites only that entry in `resources.lock.json`: tag, URL and checksums.
+
+   It prints which checksums changed. If anything fails, the lock file is left untouched.
+2. Run the test suite against the new data: `uv run python -m unittest discover`. To try a full seed, run `PYTHON="uv run python" sh init.sh ./instance-data`.
+3. Commit `resources.lock.json`, bump `VERSION`, then open a PR, merge it and tag. Deploying the new image re-seeds automatically.
 
 ## Azure App Service (container)
 

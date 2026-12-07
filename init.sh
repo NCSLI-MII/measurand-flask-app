@@ -15,43 +15,23 @@
 #
 # A re-seed is needed when DATA_DIR/miiflask.db is missing or its stamp
 # (DATA_DIR/miiflask.db.pin) differs from what this release expects: the
-# resource pins below, the ORM schema, the seeding code, and the optional
+# resource pins, the ORM schema, the seeding code, and the optional
 # MIIFLASK_SEED_TOKEN environment variable (change its value to force one
 # re-seed where no shell is available, e.g. an Azure App Service setting).
 # The new database is built beside the old one and swapped in only after it
 # passes a sanity check; the previous one is kept as miiflask.db.prev.
 # See docs/deployment.md.
 #
-# This file is the single source of the resource pins (URLs, tags, checksums).
-# To bump a pin, change the tag and print the new checksums with:
-#   python scripts/fetch_resources.py hash --url "<new URL>" <paths...>
+# The resource pins (repos, tags, URLs, content checksums) live in
+# resources.lock.json. To move a resource to a new tag:
+#   python scripts/fetch_resources.py update m-layer v1.2.0
+# then run the tests and commit resources.lock.json.
 #
 set -e
 
-# --- Pins --------------------------------------------------------------------
-
-# MII measurand taxonomy catalog
-TAXONOMY_NAME=measurand-taxonomy
-TAXONOMY_TAG=v0.3.0-beta
-TAXONOMY_URL="https://github.com/NCSLI-MII/measurand-taxonomy/archive/refs/tags/${TAXONOMY_TAG}.tar.gz"
-TAXONOMY_XML=MeasurandTaxonomyCatalog.xml
-TAXONOMY_XML_SHA256=49c9a039ddd7b00f03046229101b41fdef02e6d8ac58061e4ae039e377f6201c
-
-# M-Layer: JSON collections (from api.mlayer.org) and SQL dump, validated upstream
-MLAYER_NAME=m-layer
-MLAYER_TAG=v1.1.0
-MLAYER_URL="https://github.com/NCSLI-MII/m-layer/archive/refs/tags/${MLAYER_TAG}.tar.gz"
-MLAYER_JSON_DIR=source/json
-MLAYER_MANIFEST="${MLAYER_JSON_DIR}/manifest.json"
-MLAYER_MANIFEST_SHA256=36d4a07debd8d086f1409221295eae69489a3cc497e4fcf734e69bfb115d0c15
-MLAYER_SQL_DUMP=source/sqldump/m_layer.dmp
-MLAYER_SQL_DUMP_SHA256=60bb1dd818dae1ce2e06945a5bed92691f4db68e96c8276bc86dba2974057ec2
-
-# -----------------------------------------------------------------------------
-
 PYTHON="${PYTHON:-python}"   # may be multi-word, e.g. PYTHON="uv run python"
 INSTALL_PREFIX="${INSTALL_PREFIX:-resources/repo}"
-FETCH="$PYTHON scripts/fetch_resources.py fetch --dest $INSTALL_PREFIX"
+RESOURCES="$PYTHON scripts/fetch_resources.py --dest $INSTALL_PREFIX"
 
 # DATA_DIR is relative to the caller's cwd; everything else runs from the repo root
 case "$1" in
@@ -61,19 +41,8 @@ case "$1" in
 esac
 cd "$(dirname "$0")"
 
-fetch_resources() {
-    # $1: optional --check
-    $FETCH $1 --name "$TAXONOMY_NAME" --url "$TAXONOMY_URL" \
-        --verify "$TAXONOMY_XML=$TAXONOMY_XML_SHA256"
-    $FETCH $1 --name "$MLAYER_NAME" --url "$MLAYER_URL" \
-        --verify "$MLAYER_MANIFEST=$MLAYER_MANIFEST_SHA256" \
-        --manifest "$MLAYER_MANIFEST" \
-        --verify "$MLAYER_SQL_DUMP=$MLAYER_SQL_DUMP_SHA256"
-}
-
 expected_stamp() {
-    echo "$TAXONOMY_NAME $TAXONOMY_TAG $TAXONOMY_XML_SHA256"
-    echo "$MLAYER_NAME $MLAYER_TAG $MLAYER_MANIFEST_SHA256 $MLAYER_SQL_DUMP_SHA256"
+    $RESOURCES stamp
     $PYTHON scripts/seed_stamp.py fingerprint
     echo "token ${MIIFLASK_SEED_TOKEN:-}"
 }
@@ -84,11 +53,11 @@ case "$1" in
         exit 1
         ;;
     --fetch-only)
-        fetch_resources
+        $RESOURCES fetch
         exit 0
         ;;
     --check)
-        fetch_resources --check
+        $RESOURCES check
         exit 0
         ;;
 esac
@@ -106,7 +75,8 @@ mkdir -p "$DATA_DIR"
 export APP_DATA_DIR="$DATA_DIR"
 
 echo "Data directory: $DATA_DIR"
-echo "$TAXONOMY_NAME $TAXONOMY_TAG, $MLAYER_NAME $MLAYER_TAG"
+echo "Pinned resources (resources.lock.json):"
+$RESOURCES list | sed 's/^/  /'
 
 STAMP_NEW="$(expected_stamp)"
 
@@ -130,12 +100,14 @@ rm -f "$DB".new.*
 NEW="$DB.new.$$"
 
 seed() {
-    fetch_resources &&
+    $RESOURCES fetch &&
+    JSON_DIR="$($RESOURCES path m-layer json_dir)" &&
+    TAXONOMY_XML="$($RESOURCES path measurand-taxonomy taxonomy_xml)" &&
     $PYTHON dbinit_sqldump.py json \
-        --json-dir "$INSTALL_PREFIX/$MLAYER_NAME/$MLAYER_JSON_DIR" \
+        --json-dir "$JSON_DIR" \
         --sqlite "$NEW" \
         --drop-create \
-        --taxonomy-xml "$INSTALL_PREFIX/$TAXONOMY_NAME/$TAXONOMY_XML" \
+        --taxonomy-xml "$TAXONOMY_XML" \
         --skip-taxonomy-roundtrip &&
     $PYTHON scripts/seed_stamp.py verify-db "$NEW"
 }

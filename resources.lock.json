@@ -1,0 +1,30 @@
+{
+  "measurand-taxonomy": {
+    "repo": "NCSLI-MII/measurand-taxonomy",
+    "tag": "v0.3.0-beta",
+    "url": "https://github.com/NCSLI-MII/measurand-taxonomy/archive/refs/tags/v0.3.0-beta.tar.gz",
+    "files": {
+      "MeasurandTaxonomyCatalog.xml": "49c9a039ddd7b00f03046229101b41fdef02e6d8ac58061e4ae039e377f6201c"
+    },
+    "manifests": [],
+    "paths": {
+      "taxonomy_xml": "MeasurandTaxonomyCatalog.xml"
+    }
+  },
+  "m-layer": {
+    "repo": "NCSLI-MII/m-layer",
+    "tag": "v1.1.0",
+    "url": "https://github.com/NCSLI-MII/m-layer/archive/refs/tags/v1.1.0.tar.gz",
+    "files": {
+      "source/json/manifest.json": "36d4a07debd8d086f1409221295eae69489a3cc497e4fcf734e69bfb115d0c15",
+      "source/sqldump/m_layer.dmp": "60bb1dd818dae1ce2e06945a5bed92691f4db68e96c8276bc86dba2974057ec2"
+    },
+    "manifests": [
+      "source/json/manifest.json"
+    ],
+    "paths": {
+      "json_dir": "source/json",
+      "sql_dump": "source/sqldump/m_layer.dmp"
+    }
+  }
+}

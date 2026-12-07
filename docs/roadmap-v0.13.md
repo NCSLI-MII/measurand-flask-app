@@ -10,7 +10,7 @@ Each item below is one GitHub issue and one branch (`<issue#>-<slug>`). Merge th
 
 ## Decisions
 
-- **Seed data** is pinned by release tag of `NCSLI-MII/m-layer` and `NCSLI-MII/measurand-taxonomy`. The pins live in `init.sh` (URL, tag, and sha256 of file contents rather than tarball bytes), and every file listed in m-layer's `source/json/manifest.json` is checked against it. JSON (`source/json`) is used for deployment. The SQL dump (`source/sqldump/m_layer.dmp`, taken from the same pinned tarball) is used for comparison and testing.
+- **Seed data** is pinned by release tag of `NCSLI-MII/m-layer` and `NCSLI-MII/measurand-taxonomy`. The pins live in `resources.lock.json` (repo, tag, URL, and sha256 of file contents rather than tarball bytes), and every collection listed in m-layer's `source/json/manifest.json` is checked as well. JSON (`source/json`) is used for deployment. The SQL dump (`source/sqldump/m_layer.dmp`, taken from the same pinned tarball) is used for comparison and testing.
 - **Seeding script:** `dbinit.py` is the only one, with subcommands `json`, `sql-dump` and `compare`. The legacy scripts are removed.
 - **KCDB** is deferred. It becomes an opt-in `dbinit.py --kcdb` step that loads the committed `resources/kcdb` data. The pages must not fail when KCDB is empty.
 - **Cordra PATCH** (`/api/represented_quantity/<a>/<s>/cordra/`) is registered only when `ENABLE_API_WRITES` is set. It is off in production.
@@ -18,14 +18,15 @@ Each item below is one GitHub issue and one branch (`<issue#>-<slug>`). Merge th
 
 ## 1. Pinned resources
 
-- `init.sh` is the single source of the pins: URL, tag and content sha256 for each source.
+- `resources.lock.json` is the single source of the pins: repo, tag, URL, content sha256 and named paths for each source.
   - `sh init.sh --fetch-only` fetches and verifies the resources.
   - `sh init.sh --check` verifies only.
 - `scripts/fetch_resources.py` uses only the standard library and does the following:
   - downloads each tarball, extracts it safely into `resources/repo/` and verifies the file checksums;
   - checks every collection in the m-layer `manifest.json`;
   - is idempotent, using a `.pin` file;
-  - its `hash` command prints the new checksums when a tag is bumped.
+  - `update NAME TAG` re-pins a resource (download, verify, rewrite the lock entry), ready to commit;
+  - `list`, `stamp` and `path` serve `init.sh` and other consumers.
 - Every workflow uses `init.sh --fetch-only` instead of checking out the data repos. Workflows that tracked upstream `main` are pinned, and the `branchs:` typo is fixed.
 - Re-seeding: `init.sh <DATA_DIR>` stamps the database (`scripts/seed_stamp.py`), re-seeds atomically when the stamp changes, and supports `--force` and `MIIFLASK_SEED_TOKEN`. `entrypoint.sh` runs it on every start.
 - Docker changes:
@@ -45,7 +46,7 @@ Each item below is one GitHub issue and one branch (`<issue#>-<slug>`). Merge th
 ## 2. One seeding script
 
 - Remove `dbinit.py` (old), `dbinit_validate.py`, `dump_schema.py`, `import_mlayer.py`, `archive/` and `miiflask/mappers/taxonomy_mapper.py`.
-- Rename `dbinit_sqldump.py` to `dbinit.py`. Its default paths point at the pinned copies in `resources/repo/`. The comparator moves to `miiflask/mappers/compare.py`.
+- Rename `dbinit_sqldump.py` to `dbinit.py`. Its default paths come from the `paths` entries in `resources.lock.json`. The comparator moves to `miiflask/mappers/compare.py`.
 - Move the code duplicated between the JSON and SQL-dump mappers into `miiflask/mappers/common.py`.
 - Drop and create the schema once, in `dbinit.py`. The M-Layer mappers no longer drop the taxonomy or KCDB tables.
 - `--skip-taxonomy` takes effect, and the script returns a non-zero exit code on failure. Row counts are checked against `manifest.json`.

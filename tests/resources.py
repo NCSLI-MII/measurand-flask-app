@@ -1,20 +1,28 @@
 """
-Locations of the pinned seed resources (see init.sh) for tests.
+Locations of the pinned seed resources (resources.lock.json) for tests.
 
 Tests that need them call ``require_resources(self, ...)``. Locally a missing
 resource skips the test with a hint; with MIIFLASK_REQUIRE_RESOURCES=1 (set in
 CI) it fails instead, so CI can never pass by silently skipping.
 """
 
+import json
 import os
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RESOURCES = REPO_ROOT / "resources" / "repo"
+LOCK = json.loads((REPO_ROOT / "resources.lock.json").read_text())
 
-MLAYER_JSON_DIR = RESOURCES / "m-layer" / "source" / "json"
-MLAYER_SQL_DUMP = RESOURCES / "m-layer" / "source" / "sqldump" / "m_layer.dmp"
-TAXONOMY_XML = RESOURCES / "measurand-taxonomy" / "MeasurandTaxonomyCatalog.xml"
+
+def resource_path(name: str, key: str) -> Path:
+    """Installed path of ``paths[key]`` for lock entry ``name``."""
+    return RESOURCES / name / LOCK[name]["paths"][key]
+
+
+MLAYER_JSON_DIR = resource_path("m-layer", "json_dir")
+MLAYER_SQL_DUMP = resource_path("m-layer", "sql_dump")
+TAXONOMY_XML = resource_path("measurand-taxonomy", "taxonomy_xml")
 
 HINT = "run `sh init.sh --fetch-only` to fetch the pinned seed resources"
 
