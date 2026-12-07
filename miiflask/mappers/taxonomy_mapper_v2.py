@@ -11,11 +11,8 @@
 """
 from pathlib import Path
 from unittest import TestCase
-import urllib
-import re
-import string
+import urllib.request
 import xmltodict, xmlschema
-import pprint as mpprint
 from miiflask.flask.models import schemas
 from miiflask.flask.models import taxonomy as model
 from miiflask.flask.models.mlayer import Aspect
@@ -183,10 +180,15 @@ class TaxonomyMapper:
     """
 
     def __init__(self, session, parms):
-        if 'resources' in parms['measurands']:
-            self._path = Path(parms["measurands"]).resolve()
+        # A URL is fetched; anything else must be an existing file. (Previously
+        # any path not containing "resources" was treated as a URL.)
+        source = str(parms["measurands"])
+        if source.startswith(("http://", "https://")):
+            self._path = source
         else:
-            self._path = parms['measurands']
+            self._path = Path(source).resolve()
+            if not self._path.is_file():
+                raise FileNotFoundError(f"Taxonomy XML not found: {self._path}")
         self._schema_taxonomy = "https://cls-schemas.s3.us-west-1.amazonaws.com/MII/MeasurandTaxonomyCatalog"
         if "taxonomy_xml" in parms.keys():
             self._taxonomy_xml = Path(parms["taxonomy_xml"]).resolve()
@@ -262,43 +264,6 @@ class TaxonomyMapper:
 
         # pprint(xmltodict.unparse(taxon))
         return taxon["mtc:Taxon"]
-
-    def _associateAspect(self, obj):
-        if obj.quantitykind:
-            # Conform to UOM:Quantity name conventions for matching
-            # Leave mtc:Parameter in place 
-            # name_ = obj.quantitykind 
-            # name_ = name_.rstrip()
-            # name_ - name_.lower().replace(" ", "-")
-            try:
-                aspect = (
-                        self.Session.query(model.Aspect)
-                        .filter(model.Aspect.name == obj.quantitykind.lower()) 
-                        .first()
-                        )
-            except Exception as ex:
-                print(ex)
-                print(f"Object name:{obj.name}, Object QuantityKind:{obj.quantitykind}, Transformed QuantityKind Name:{name_}")
-                aspect = None
-            if aspect:
-                obj.aspect = aspect
-            else:
-                name_ = obj.quantitykind.lower()
-                if name_ == "ratio":
-                    aspect = None
-                #print(f"Cannot match {obj.name} try like {name_}")
-                else:
-                    aspect = (
-                            self.Session.query(model.Aspect)
-                            .filter((model.Aspect.name.like(f'%{name_}%')))
-                            .first()
-                            )
-                # Ratio quantity ignored
-                # Needs to further specified for relating to an aspect
-                if aspect:
-                    obj.aspect = aspect
-                    #print(f"Found corresponding aspect {aspect.name} for {obj.name} with quantitykind {name_}")
-
 
     def getMeasurandRelatedObjects(self, taxon, measurand, uom_qk=None):
         if uom_qk:
@@ -496,8 +461,12 @@ class TaxonomyMapper:
                 .filter(model.MeasurandTaxon.name == taxon["@name"])
                 .first()
             )
-            if obj:
-                dict_ = self._getTaxonDict(obj, self._schemas["measurandtaxon"])
+            if obj is None:
+                # Previously this reused the previous taxon's dict_ (or raised NameError).
+                print(f"Taxon {taxon['@name']} from source not found in the database")
+                validation_errors += 1
+                continue
+            dict_ = self._getTaxonDict(obj, self._schemas["measurandtaxon"])
             case = TestCase()
             case.maxDiff = None
             try:
@@ -513,8 +482,8 @@ class TaxonomyMapper:
                 validation_errors += 1
 
         print("Total validation errors: ", validation_errors)
-        if(validation_errors > 0):
-            raise(ValidationError)
+        if validation_errors > 0:
+            raise ValidationError(f"{validation_errors} taxon roundtrip validation error(s)")
 
     def loadTaxonomy(self):
         admin = model.Administrative(mii_comment=self._mii_comment)
@@ -531,10 +500,11 @@ class TaxonomyMapper:
             with self._path.open() as f:
                 mii_dict = xmltodict.parse(f.read(), process_comments=True)
         else:
-            webf = urllib.request.urlopen(self._path, process_comments=True)
-            mii_dict = xmltodict.parse(webf.read())
-        
-        self._mii_comment = mii_dict['#comment']
+            with urllib.request.urlopen(self._path) as webf:
+                mii_dict = xmltodict.parse(webf.read(), process_comments=True)
+
+        # The catalog's leading XML comment, if it has one.
+        self._mii_comment = mii_dict.get('#comment')
         for taxon in mii_dict["mtc:Taxonomy"]["mtc:Taxon"]:
             self._mii_taxons_dict[taxon["@name"]] = taxon
 
