@@ -79,6 +79,9 @@ adds the header comment). `ruff` is a dev dependency but has no project config.
 
 ## Conventions
 
+- Work in progress toward v0.13.0 (seeding, pinning, endpoint tests) is tracked in `docs/roadmap-v0.13.md`;
+  branches follow `<issue#>-<slug>`.
+
 - The app version is `VERSION` in `miiflask/flask/config.py` (bumped by "Bump version" PRs), not
   `pyproject.toml`'s `version`.
 - Docker images are published to GHCR on `release/*` branches and `v*` tags (`publish-docker.yml`).
