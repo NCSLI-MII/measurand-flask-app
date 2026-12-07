@@ -56,7 +56,18 @@ Each item below is one GitHub issue and one branch (`<issue#>-<slug>`). Merge th
   - `roundtrip()` can use a stale `dict_`;
   - the `Administrative` row is never added.
 
-**Done when:** `dbinit.py json` exits 0 with the counts from the manifest. `compare` against the SQL dump reports no key mismatches. `tests/test_dbinit.py` covers both checks.
+- `compare` filters the known source differences (null aspect `AS1`, wildcard scale `SC1018`, columns the JSON source lacks, formatting-only differences); `--no-filter` and `--all-columns` turn the filters off. Validating the upstream sources stays with m-layer's `tools/mlayer_source_auditor.py`.
+- `compare.py` is excluded from the seeder fingerprint, so editing it does not trigger a production re-seed.
+
+**Done when:** `dbinit.py json` exits 0 with the counts from the manifest. `compare` against the SQL dump reports no key mismatches except the known JSON gap below. `tests/test_dbinit.py` covers both checks.
+
+**Follow-ups and open questions** (found by `compare`; not fixed in PR 2 so the seeded data is unchanged):
+- **JSON gap (affects deployment):** the JSON importer ignores `aspectscales.json`, so aspect–scale pairs without conversions get no QuantityObject (`AS155/SC1730`, `AS205/SC8`). `test_dbinit` pins this set.
+- SQL importer: does not derive `scale.name`/`symbol` (about 1750 scales, and the QO names that depend on them); leaves PostgreSQL COPY backslash escapes in 25 aspect symbols; stores `reference.sources` with `{}` braces.
+- `update_dimension_systematic_scales` and `update_quantity_object_names` have diverged between the two mappers. Reconcile them behind a test.
+- Open question: the `prefix` table looks deprecated (`prefix.sources` is JSON null). Drop it with the next m-layer source change?
+- The taxonomy roundtrip passes (`--strict`, 0 errors). Enable it in `init.sh` by removing `--skip-taxonomy-roundtrip`.
+- `Administrative` is still not persisted, and `TaxonomyMapper.toXml` is broken.
 
 ## 3. Endpoint tests and route fixes
 

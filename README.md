@@ -93,29 +93,7 @@ PYTHON="uv run python" sh init.sh /tmp/miiflask   # use the uv environment
 
 For example, `sh init.sh /tmp/miiflask` creates `/tmp/miiflask/miiflask.db`, plus a stamp `/tmp/miiflask/miiflask.db.pin` recording what the database was built from.
 
-The seeding command that init.sh runs (JSON-based deployment path) is equivalent to:
-
-```bash
-python dbinit_sqldump.py json \
-    --json-dir "resources/repo/m-layer/source/json" \
-    --sqlite "$DATA_DIR/miiflask.db" \
-    --drop-create \
-    --taxonomy-xml "resources/repo/measurand-taxonomy/MeasurandTaxonomyCatalog.xml"
-```
-
-If taxonomy roundtrip validation is available but too strict for deployment initialization, the script may use:
-`--skip-taxonomy-roundtrip`
-
-For example:
-
-```bash
-python dbinit_sqldump.py json \
-    --json-dir "resources/repo/m-layer/source/json" \
-    --sqlite "$DATA_DIR/miiflask.db" \
-    --drop-create \
-    --taxonomy-xml "resources/repo/measurand-taxonomy/MeasurandTaxonomyCatalog.xml" \
-    --skip-taxonomy-roundtrip
-```
+`init.sh` seeds through `dbinit.py json` (see [Seeding with dbinit.py](#seeding-with-dbinitpy)).
 
 ### Running the Flask application locally
 After the database has been initialized, ensure APP_DATA_DIR points to the directory containing miiflask.db.
@@ -140,256 +118,41 @@ gunicorn -w 1 'miiflask.flask.app:app'
 Then open: `http://127.0.0.1:8000`
 The administration view may be available at: `http://127.0.0.1:8000/admin`
 
-### Working with local data sources
+### Seeding with dbinit.py
 
-For testing and development, you may want to initialize the database from local copies of the M-Layer and measurand taxonomy data instead of using the versions downloaded by init.sh.
-A recommended local structure is:
-
-```text
-data/
-├── m-layer/
-│   └── source/
-│       └── json/
-│           ├── prefixes.json
-│           ├── systems.json
-│           ├── dimensions.json
-│           ├── aspects.json
-│           ├── units.json
-│           ├── scales.json
-│           ├── functions.json
-│           ├── conversions.json
-│           └── casts.json
-├── measurand-taxonomy/
-│   └── MeasurandTaxonomyCatalog.xml
-└── sql/
-    └── m_layer.dmp
-```
-
-The JSON import expects a directory containing the M-Layer JSON collection files. The current JSON importer uses collection files such as:
-
-```text
-prefixes.json
-systems.json
-dimensions.json
-aspects.json
-units.json
-scales.json
-functions.json
-conversions.json
-casts.json
-```
-
-The SQL dump importer expects a PostgreSQL plain-text dump that can be transformed into the SQLite application schema.
-
-**Running import_mlayer.py locally**
-
-import_mlayer.py is a utility for importing and validating M-Layer data. It supports:
-importing from SQL dump;
-importing from JSON;
-importing both SQL and JSON into separate SQLite databases;
-comparing SQL-derived and JSON-derived SQLite databases.
-
-This script is useful for testing whether the JSON-based importer and SQL-dump importer produce equivalent M-Layer application data.
-Import from JSON
+`dbinit.py` is the only seeding script. Source paths default to the pinned copies declared in `resources.lock.json`, so after `sh init.sh --fetch-only` no path options are needed:
 
 ```bash
-python import_mlayer.py json \
-    --json-dir ./data/m-layer/source/json \
-    --sqlite ./data/mlayer_json.sqlite \
-    --drop-create \
-    --batch-size 1000
-With strict validation:
+uv run python dbinit.py json     --sqlite ./instance-data/miiflask.db --drop-create   # deployment path
+uv run python dbinit.py sql-dump --sqlite /tmp/mlayer_sql.db          --drop-create   # testing / comparison
 ```
+
+Each run prepares the schema once, imports M-Layer, checks the JSON row counts against m-layer's `manifest.json`, imports the measurand taxonomy and checks a roundtrip of it. It exits non-zero on any failure.
+
+| Option | Effect |
+|---|---|
+| `--drop-create` | drop all tables first |
+| `--strict` | fail on missing collections, unresolved references and taxonomy roundtrip errors |
+| `--skip-taxonomy` | import M-Layer only |
+| `--skip-taxonomy-roundtrip` | skip the roundtrip check (init.sh uses this) |
+| `--json-dir`, `--dump`, `--taxonomy-xml` | use local copies instead of the pinned resources |
+
+Deployment uses the JSON path, which follows the official API-style data. The SQL dump from the same m-layer tag is for testing and comparison.
+
+**Comparing the two import paths:**
 
 ```bash
-python import_mlayer.py json \
-    --json-dir ./data/m-layer/source/json \
-    --sqlite ./data/mlayer_json.sqlite \
-    --drop-create \
-    --strict \
-    --batch-size 1000
+uv run python dbinit.py json     --sqlite /tmp/mlayer_json.db --drop-create
+uv run python dbinit.py sql-dump --sqlite /tmp/mlayer_sql.db  --drop-create
+uv run python dbinit.py compare  --sql-sqlite /tmp/mlayer_sql.db --json-sqlite /tmp/mlayer_json.db
 ```
 
-Import from SQL dump
+By default the comparison removes differences that are known and expected:
+- the null aspect `AS1` and wildcard scale `SC1018`, which the JSON/API source does not have (`--no-filter` keeps them);
+- columns the JSON source does not carry, such as `ml_name` (`--all-columns` compares them);
+- formatting-only differences in `sources`, conversion `parameters`, and `''` vs `NULL`.
 
-```bash
-python import_mlayer.py sql-dump \
-    --dump ./data/sql/m_layer.dmp \
-    --sqlite ./data/mlayer_sql.sqlite \
-    --drop-create \
-    --batch-size 1000
-```
-
-With strict validation:
-
-```bash
-python import_mlayer.py sql-dump \
-    --dump ./data/sql/m_layer.dmp \
-    --sqlite ./data/mlayer_sql.sqlite \
-    --drop-create \
-    --strict \
-    --batch-size 1000
-```
-
-Import both JSON and SQL, then compare
-
-```bash
-python import_mlayer.py both \
-    --dump ./data/sql/m_layer.dmp \
-    --json-dir ./data/m-layer/source/json \
-    --sql-sqlite ./data/mlayer_sql.sqlite \
-    --json-sqlite ./data/mlayer_json.sqlite \
-    --drop-create \
-    --batch-size 1000 \
-    --compare
-```
-
-To make mismatches fail the command:
-
-```bash
-python import_mlayer.py both \
-    --dump ./data/sql/m_layer.dmp \
-    --json-dir ./data/m-layer/source/json \
-    --sql-sqlite ./data/mlayer_sql.sqlite \
-    --json-sqlite ./data/mlayer_json.sqlite \
-    --drop-create \
-    --batch-size 1000 \
-    --compare \
-    --fail-on-mismatch
-```
-
-Compare two existing SQLite databases
-
-```bash
-python import_mlayer.py compare \
-    --sql-sqlite ./data/mlayer_sql.sqlite \
-    --json-sqlite ./data/mlayer_json.sqlite
-```
-
-With failure on mismatch:
-
-```bash
-python import_mlayer.py compare \
-    --sql-sqlite ./data/mlayer_sql.sqlite \
-    --json-sqlite ./data/mlayer_json.sqlite \
-    --fail-on-mismatch
-```
-
-**Running dbinit_sqldump.py locally**
-
-dbinit_sqldump.py initializes the application database. Unlike import_mlayer.py, this script is intended to create the database used by the Flask application.
-
-It can initialize from either:
-M-Layer JSON data; or
-an M-Layer SQL dump.
-
-It should also load the measurand taxonomy into the same SQLite database.
-Initialize application database from local JSON data
-Set the application data directory:
-
-```bash
-export APP_DATA_DIR="$PWD/instance-data"
-mkdir -p "$APP_DATA_DIR"
-```
-Run database initialization:
-
-```bash
-python dbinit_sqldump.py json \
-    --json-dir ./data/m-layer/source/json \
-    --sqlite "$APP_DATA_DIR/miiflask.db" \
-    --drop-create \
-    --taxonomy-xml ./data/measurand-taxonomy/MeasurandTaxonomyCatalog.xml
-```
-
-If taxonomy roundtrip validation is enabled but not needed for local smoke testing:
-
-```bash
-python dbinit_sqldump.py json \
-    --json-dir ./data/m-layer/source/json \
-    --sqlite "$APP_DATA_DIR/miiflask.db" \
-    --drop-create \
-    --taxonomy-xml ./data/measurand-taxonomy/MeasurandTaxonomyCatalog.xml \
-    --skip-taxonomy-roundtrip
-```
-
-Then run the application:
-
-```
-export APP_DATA_DIR="$PWD/instance-data"
-gunicorn -w 1 wsgi
-```
-
-Open: `http://127.0.0.1:8000`
-
-Initialize application database from local SQL dump
-
-```bash
-export APP_DATA_DIR="$PWD/instance-data"
-mkdir -p "$APP_DATA_DIR"
-```
-Then run:
-
-```bash
-python dbinit_sqldump.py sql-dump \
-    --dump ./data/sql/m_layer.dmp \
-    --sqlite "$APP_DATA_DIR/miiflask.db" \
-    --drop-create \
-    --taxonomy-xml ./data/measurand-taxonomy/MeasurandTaxonomyCatalog.xml
-```
-Optionally skip taxonomy roundtrip validation:
-
-```bash
-python dbinit_sqldump.py sql-dump \
-    --dump ./data/sql/m_layer.dmp \
-    --sqlite "$APP_DATA_DIR/miiflask.db" \
-    --drop-create \
-    --taxonomy-xml ./data/measurand-taxonomy/MeasurandTaxonomyCatalog.xml \
-    --skip-taxonomy-roundtrip
-```
-Then run:
-
-```bash
-export APP_DATA_DIR="$PWD/instance-data"
-gunicorn -w 1 wsgi
-```
-Switching between JSON and SQL dump sources for testing
-The application deployment should use the JSON data source. This keeps the deployed database aligned with the official API-style M-Layer data.
-Use JSON for normal initialization:
-
-```bash
-python dbinit_sqldump.py json \
-    --json-dir ./data/m-layer/source/json \
-    --sqlite "$APP_DATA_DIR/miiflask.db" \
-    --drop-create \
-    --taxonomy-xml ./data/measurand-taxonomy/MeasurandTaxonomyCatalog.xml
-```
-Use SQL dump only for testing, validation, or comparison:
-
-```
-python dbinit_sqldump.py sql-dump \
-    --dump ./data/sql/m_layer.dmp \
-    --sqlite "$APP_DATA_DIR/miiflask.db" \
-    --drop-create \
-    --taxonomy-xml ./data/measurand-taxonomy/MeasurandTaxonomyCatalog.xml
-```
-For importer comparison, use import_mlayer.py both:
-
-```
-python import_mlayer.py both \
-    --dump ./data/sql/m_layer.dmp \
-    --json-dir ./data/m-layer/source/json \
-    --sql-sqlite ./data/mlayer_sql.sqlite \
-    --json-sqlite ./data/mlayer_json.sqlite \
-    --drop-create \
-    --compare
-```    
-
-**Recommended workflow:**
-- Import SQL dump to a temporary SQLite database.
-- Import JSON data to a separate temporary SQLite database.
-- Compare both databases with import_mlayer.py.
-- If the JSON importer is correct, initialize the application database using the JSON path.
-- Use the JSON path for deployment.
+Anything it reports is a real difference between the importers. `--fail-on-mismatch` exits 1 if there are any. Validating the upstream sources themselves is done by m-layer's `tools/mlayer_source_auditor.py`.
 
 ### Updating data sources for deployment
 
@@ -609,14 +372,10 @@ If it does not exist, rerun initialization:
 
 `sh init.sh "$APP_DATA_DIR"`
 
-or initialize manually:
+or seed manually (source paths default to the pinned resources):
 
 ```bash
-python dbinit_sqldump.py json \
-    --json-dir ./data/m-layer/source/json \
-    --sqlite "$APP_DATA_DIR/miiflask.db" \
-    --drop-create \
-    --taxonomy-xml ./data/measurand-taxonomy/MeasurandTaxonomyCatalog.xml
+uv run python dbinit.py json --sqlite "$APP_DATA_DIR/miiflask.db" --drop-create
 ```
 
 Application is using the wrong database
@@ -629,48 +388,30 @@ ls -la "$APP_DATA_DIR"
 ```
 
 Restart the Flask application after changing APP_DATA_DIR.
-JSON import fails because files are missing
-Confirm the JSON directory contains the expected collection files:
+Seeding fails because source files are missing
+`dbinit.py` reads the pinned copies under `resources/repo/`. Fetch and verify them:
 
-`ls -la ./data/m-layer/source/json`
-Expected files include:
-
-```text
-prefixes.json
-systems.json
-dimensions.json
-aspects.json
-units.json
-scales.json
-functions.json
-conversions.json
-casts.json
+```bash
+sh init.sh --fetch-only
+python scripts/fetch_resources.py check
 ```
+
+Seeding fails on a row count mismatch
+`dbinit.py json` checks imported rows against m-layer's `manifest.json`. A mismatch means the importer dropped or duplicated rows; rerun with `--log-level DEBUG` and `--strict` to see which.
 
 SQL dump testing produces different results from JSON
-Use import_mlayer.py both with --compare:
+Seed both and compare (see [Seeding with dbinit.py](#seeding-with-dbinitpy)). Review the logged table counts, key mismatches, and field mismatches.
 
-```
-python import_mlayer.py both \
-    --dump ./data/sql/m_layer.dmp \
-    --json-dir ./data/m-layer/source/json \
-    --sql-sqlite ./data/mlayer_sql.sqlite \
-    --json-sqlite ./data/mlayer_json.sqlite \
-    --drop-create \
-    --compare
-```
-Review the logged table counts, key mismatches, and field mismatches.
 Reinitialize from scratch
 
 ```
 sh init.sh "$APP_DATA_DIR" --force   # previous database kept as miiflask.db.prev
 ```
 
-A few notes based on the current code state:
+Notes:
 
-- `init.sh` fetches the pinned `measurand-taxonomy` and `m-layer` releases, verifies them, then runs `dbinit_sqldump.py json` against `resources/repo/m-layer/source/json`.
-- `import_mlayer.py` is better suited for local importer validation and SQL-vs-JSON comparison, while `dbinit_sqldump.py` is the right script to initialize the actual Flask application database.
-- Deployment should use JSON data. SQL dump import should remain useful for testing, validation, or migration comparison.
+- `init.sh` fetches the pinned `measurand-taxonomy` and `m-layer` releases, verifies them, then runs `dbinit.py json`.
+- Deployment uses the JSON data. The SQL dump import is for testing and comparing the importers.
 
 
 ![Schema](./taxonomyschema.png)

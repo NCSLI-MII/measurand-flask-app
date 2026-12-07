@@ -22,7 +22,7 @@ Instead, they validate the internal contract:
         -> QuantityObjectSchema serialization
         -> Cordra content mapping
 
-This is intended to sit beside test_validate_db_json.py and provide
+This is intended to sit beside test_dbinit.py and provide
 coverage for the Cordra serialization path.
 """
 

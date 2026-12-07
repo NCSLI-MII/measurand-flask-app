@@ -9,7 +9,6 @@ venv
 **/__pycache__
 **/*.py[cod]
 .pre-commit-config.yaml
-archive/
 tests/
 resources/repo/
 instance-data/

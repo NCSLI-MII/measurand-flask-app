@@ -4,9 +4,8 @@
 # Copyright © 2026 Ryan Mackenzie White <ryan.white4@canada.ca>
 #
 # Distributed under terms of the Copyright © Her Majesty the Queen in Right of Canada, as represented by the Minister of Statistics Canada, 2019. license.
-#!/usr/bin/env python3
 """
-Class-based M-Layer JSON importer.
+Class-based M-Layer JSON importer (the deployment import path).
 
 This importer builds the application database from JSON/API-style M-Layer data.
 
@@ -20,49 +19,29 @@ JSON input may still contain separate logical collections:
     conversions -> ConversionCast(is_cast=False)
     casts       -> ConversionCast(is_cast=True)
 
-Typical programmatic usage:
+Run it through ``dbinit.py json``. Programmatic usage:
 
-    from pathlib import Path
-    import mlayer
+    from miiflask.flask.models import mlayer
+    from miiflask.mappers.mlayer_json_mapper import MlayerJsonImportConfig, MlayerJsonMapper
 
-    from mlayer_json_mapper_v2 import (
-        MlayerJsonImportConfig,
-        MlayerJsonMapper,
-    )
-
-    config = MlayerJsonImportConfig(
-        json_dir=Path("./data/json"),
-        sqlite_path=Path("./data/mlayer_json.sqlite"),
-        drop_create=True,
-    )
-
-    mapper = MlayerJsonMapper(config=config, models_module=mlayer)
-    mapper.run()
-
-CLI usage:
-
-    python mlayer_json_mapper_v2.py \
-        --json-dir ./data/json \
-        --sqlite ./data/mlayer_json.sqlite \
-        --models mlayer \
-        --drop-create
+    config = MlayerJsonImportConfig(json_dir=Path("..."), sqlite_path=Path("..."), drop_create=True)
+    MlayerJsonMapper(config=config, models_module=mlayer).run()
 """
 
 from __future__ import annotations
 
-import argparse
 import json
 import logging
-import sys
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import Boolean, create_engine, event
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
-from miiflask.flask.models import mlayer
+
+from miiflask.mappers import common
+from miiflask.mappers.common import MlayerModelRegistry
 
 LOG = logging.getLogger("mlayer_json_mapper")
 
@@ -137,52 +116,11 @@ class JsonImportResult:
     updated_scale_fields: int = 0
 
 
-class MlayerModelRegistry:
-    """
-    Helper for discovering SQLAlchemy ORM models by __tablename__.
-    """
-
-    def __init__(self, models_module: Any) -> None:
-        self.models_module = models_module
-        self.models_by_table = self.discover_model_classes(models_module)
-
-    @staticmethod
-    def discover_model_classes(models_module: Any) -> dict[str, Any]:
-        result: dict[str, Any] = {}
-
-        for name in dir(models_module):
-            obj = getattr(models_module, name)
-            table_name = getattr(obj, "__tablename__", None)
-
-            if table_name:
-                result[table_name] = obj
-
-        return result
-
-    @property
-    def Base(self) -> Any:
-        if not hasattr(self.models_module, "Base"):
-            raise RuntimeError("Model module does not expose Base")
-        return self.models_module.Base
-
-    def get(self, table_name: str) -> Any | None:
-        return self.models_by_table.get(table_name)
-
-    def require(self, table_name: str) -> Any:
-        model = self.get(table_name)
-
-        if model is None:
-            raise RuntimeError(f"ORM model with __tablename__={table_name!r} was not found")
-
-        return model
-
-
 class MlayerJsonMapper:
     """
     JSON mapper for the harmonized M-Layer data model.
 
-    This class intentionally follows the broad transformation order used by the
-    existing mlayer_mapper.py:
+    Collections are transformed in dependency order:
 
         prefixes
         systems
@@ -287,42 +225,17 @@ class MlayerJsonMapper:
         return result
 
     def create_engine(self) -> Engine:
-        if self.config.database_url:
-            database_url = self.config.database_url
-        elif self.config.sqlite_path:
-            database_url = f"sqlite:///{self.config.sqlite_path}"
-        else:
-            raise ValueError("Either database_url or sqlite_path must be provided")
-
-        engine = create_engine(
-            database_url,
-            future=True,
-            echo=self.config.echo_sql,
+        return common.create_import_engine(
+            database_url=self.config.database_url,
+            sqlite_path=self.config.sqlite_path,
+            echo_sql=self.config.echo_sql,
+            sqlite_foreign_keys=self.config.enable_sqlite_foreign_keys,
         )
 
-        if database_url.startswith("sqlite"):
-            event.listen(engine, "connect", self._set_sqlite_pragmas)
-
-        return engine
-
-    def _set_sqlite_pragmas(self, dbapi_connection: Any, connection_record: Any) -> None:
-        cursor = dbapi_connection.cursor()
-
-        if self.config.enable_sqlite_foreign_keys:
-            cursor.execute("PRAGMA foreign_keys=ON")
-        else:
-            # During initial bulk import, OFF is safer because root scales and
-            # dimension/systematic-scale relationships can be cyclic.
-            cursor.execute("PRAGMA foreign_keys=OFF")
-
-        cursor.close()
-
     def prepare_schema(self, engine: Engine) -> None:
-        if self.config.drop_create:
-            self.logger.warning("Dropping and recreating ORM tables")
-            self.registry.Base.metadata.drop_all(engine)
-
-        self.registry.Base.metadata.create_all(engine)
+        common.prepare_schema(
+            engine, self.registry.Base.metadata, drop_create=self.config.drop_create, logger=self.logger
+        )
 
     # -------------------------------------------------------------------------
     # JSON loading
@@ -1075,53 +988,12 @@ class MlayerJsonMapper:
     # Utility methods
     # -------------------------------------------------------------------------
 
-    @staticmethod
-    def keep_model_columns(model: Any, values: dict[str, Any]) -> dict[str, Any]:
-        allowed = {column.name for column in model.__table__.columns}
-        return {
-            key: value
-            for key, value in values.items()
-            if key in allowed
-        }
+    keep_model_columns = staticmethod(common.keep_model_columns)
+    coerce_bool = staticmethod(common.coerce_bool)
+    coerce_int = staticmethod(common.coerce_int)
 
     def coerce_model_column_types(self, model: Any, values: dict[str, Any]) -> dict[str, Any]:
-        for column in model.__table__.columns:
-            if column.name not in values:
-                continue
-
-            value = values[column.name]
-
-            if value is None:
-                continue
-
-            if isinstance(column.type, Boolean):
-                values[column.name] = self.coerce_bool(value)
-
-        return values
-
-    @staticmethod
-    def coerce_bool(value: Any) -> bool | None:
-        if value is None or value == "":
-            return None
-
-        if isinstance(value, bool):
-            return value
-
-        text = str(value).strip().lower()
-
-        if text in {"t", "true", "1", "yes", "y"}:
-            return True
-
-        if text in {"f", "false", "0", "no", "n"}:
-            return False
-
-        raise ValueError(f"Cannot coerce to bool: {value!r}")
-
-    @staticmethod
-    def coerce_int(value: Any) -> int | None:
-        if value is None or value == "":
-            return None
-        return int(value)
+        return common.coerce_boolean_columns(model, values, self.coerce_bool)
 
     @staticmethod
     def coerce_float(value: Any) -> float | None:
@@ -1168,96 +1040,3 @@ class MlayerJsonMapper:
                 actual,
                 status,
             )
-
-
-# -----------------------------------------------------------------------------
-# CLI support
-# -----------------------------------------------------------------------------
-
-
-def parse_args(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--json-dir", required=True, type=Path)
-    parser.add_argument("--sqlite", type=Path)
-    parser.add_argument("--database-url")
-    parser.add_argument("--models", default="mlayer")
-    parser.add_argument("--drop-create", action="store_true")
-    parser.add_argument("--strict", action="store_true")
-    parser.add_argument("--batch-size", type=int, default=1000)
-    parser.add_argument("--log-level", default="INFO")
-    parser.add_argument("--echo-sql", action="store_true")
-    parser.add_argument("--enable-sqlite-foreign-keys", action="store_true")
-    parser.add_argument("--skip-post-processing", action="store_true")
-    parser.add_argument("--skip-scale-name-update", action="store_true")
-    parser.add_argument("--skip-quantity-object-name-update", action="store_true")
-    parser.add_argument("--skip-dimension-systematic-scale-update", action="store_true")
-    return parser.parse_args(argv)
-
-
-def config_from_args(args: argparse.Namespace) -> MlayerJsonImportConfig:
-    if not args.sqlite and not args.database_url:
-        raise ValueError("Provide either --sqlite or --database-url")
-
-    return MlayerJsonImportConfig(
-        json_dir=args.json_dir,
-        sqlite_path=args.sqlite,
-        database_url=args.database_url,
-        drop_create=args.drop_create,
-        strict=args.strict,
-        batch_size=args.batch_size,
-        echo_sql=args.echo_sql,
-        enable_sqlite_foreign_keys=args.enable_sqlite_foreign_keys,
-        skip_post_processing=args.skip_post_processing,
-        skip_scale_name_update=args.skip_scale_name_update,
-        skip_quantity_object_name_update=args.skip_quantity_object_name_update,
-        skip_dimension_systematic_scale_update=args.skip_dimension_systematic_scale_update,
-    )
-
-
-def main(argv: list[str]) -> int:
-    args = parse_args(argv)
-
-    logging.basicConfig(
-        level=getattr(logging, args.log_level.upper()),
-        format="%(levelname)s %(name)s: %(message)s",
-    )
-
-    models_module_name = mlayer
-
-    #try:
-    #    models_module = __import__(models_module_name)
-    #except Exception:
-    #    LOG.exception("Could not import model module %s", models_module_name)
-    #    return 1
-
-    config = config_from_args(args)
-
-    mapper = MlayerJsonMapper(
-        config=config,
-        models_module=models_module,
-    )
-
-    try:
-        result = mapper.run()
-    except Exception:
-        LOG.exception("Import failed")
-        return 1
-
-    LOG.info("JSON import complete")
-    LOG.info("Inserted counts: %s", result.inserted_counts)
-    LOG.info("Skipped counts: %s", result.skipped_counts)
-    LOG.info(
-        "Updated Dimension.systematic_scale_id rows: %s",
-        result.updated_dimension_systematic_scales,
-    )
-    LOG.info(
-        "Updated QuantityObject derived fields: %s",
-        result.updated_quantity_object_fields,
-    )
-
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
-

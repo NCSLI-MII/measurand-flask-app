@@ -23,7 +23,10 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # Code whose behaviour determines the seeded data. Keep in sync with init.sh.
-SEEDER_PATHS = ["dbinit_sqldump.py", "miiflask/mappers"]
+SEEDER_PATHS = ["dbinit.py", "miiflask/mappers"]
+# Files under SEEDER_PATHS that never affect seeded data (editing them must not
+# trigger a production re-seed).
+SEEDER_EXCLUDE = {"miiflask/mappers/compare.py"}
 
 # Tables that must be non-empty after a successful seed.
 REQUIRED_TABLES = ["aspect", "scale", "unit", "conversion_cast", "quantityobject_table", "measurandtaxon"]
@@ -48,6 +51,8 @@ def seeder_fingerprint() -> str:
         path = REPO_ROOT / rel
         files = sorted(path.rglob("*.py")) if path.is_dir() else [path]
         for f in files:
+            if str(f.relative_to(REPO_ROOT)) in SEEDER_EXCLUDE:
+                continue
             h.update(str(f.relative_to(REPO_ROOT)).encode() + b"\0" + f.read_bytes() + b"\0")
     return h.hexdigest()
 

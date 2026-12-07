@@ -103,7 +103,7 @@ seed() {
     $RESOURCES fetch &&
     JSON_DIR="$($RESOURCES path m-layer json_dir)" &&
     TAXONOMY_XML="$($RESOURCES path measurand-taxonomy taxonomy_xml)" &&
-    $PYTHON dbinit_sqldump.py json \
+    $PYTHON dbinit.py json \
         --json-dir "$JSON_DIR" \
         --sqlite "$NEW" \
         --drop-create \
