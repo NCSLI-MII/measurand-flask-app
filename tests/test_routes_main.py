@@ -1,0 +1,198 @@
+"""
+HTML views (main blueprint) against the minimal dataset in tests/fixtures.py.
+"""
+
+import json
+import unittest
+
+from miiflask.flask.db import get_session
+from miiflask.flask.models.taxonomy import MeasurandTaxon
+from miiflask.flask.templating import linkify
+from tests.fixtures import SCALE_WITHOUT_UNIT, TAXON_WITHOUT_ASPECT, make_app, seed_minimal
+
+
+class MainRoutesTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = make_app()
+        seed_minimal(cls.app)
+        cls.client = cls.app.test_client()
+
+    def get(self, url, status=200):
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status, f"GET {url}")
+        return response
+
+    def text(self, url):
+        return self.get(url).get_data(as_text=True)
+
+    # -- lists ---------------------------------------------------------------
+
+    def test_index(self):
+        page = self.text("/")
+        for expected in ("mass in kilogram", "Measure.Mass", "mass", "kilogram"):
+            self.assertIn(expected, page)
+
+    def test_list_pages(self):
+        cases = {
+            "/mlayer/quantities/": ["mass in kilogram", "length (ordinal)"],
+            "/mlayer/scales/": ["kilogram ratio", "unitless ordinal"],
+            "/mlayer/aspects/": ["mass", "length"],
+            "/taxonomy/": ["Measure.Mass", "Source.Unspecified"],
+            "/kcdbcmcs/": ["SIM-M-CA-0001"],
+            "/kcdbcmcs/m/": ["SIM-M-CA-0001"],
+        }
+        for url, expected in cases.items():
+            with self.subTest(url=url):
+                page = self.text(url)
+                for item in expected:
+                    self.assertIn(item, page)
+
+    def test_kcdb_area_pages_without_rows(self):
+        for area in ("auv", "em", "l", "pr", "t", "tf"):
+            with self.subTest(area=area):
+                self.assertIn("CMCs 0", self.text(f"/kcdbcmcs/{area}/"))
+
+    def test_aspect_sources_are_linked_and_escaped(self):
+        page = self.text("/mlayer/aspects/")
+        self.assertIn('<a href="https://si-digital-framework.org/quantities/MASS">', page)
+        self.assertIn("ISO 80000-4 &lt;item 4-1&gt;", page)
+
+    # -- details -------------------------------------------------------------
+
+    def test_detail_pages(self):
+        cases = {
+            "/aspect/AS2": "mass",
+            "/scale/SC1/": "kilogram",
+            "/unit/UN1/": "kilogram",
+            "/quantity-object/AS2/SC1": "mass in kilogram",
+            "/measurand/MeasureMass/": "Measure.Mass",
+        }
+        for url, expected in cases.items():
+            with self.subTest(url=url):
+                self.assertIn(expected, self.text(url))
+
+    def test_unit_sources(self):
+        self.assertIn('<a href="https://si-digital-framework.org/SI/units/kilogram">', self.text("/unit/UN1/"))
+
+    def test_measurand_without_result_aspect(self):
+        page = self.text(f"/measurand/{TAXON_WITHOUT_ASPECT}/")
+        self.assertIn("Source.Unspecified", page)
+        self.assertIn("Unspecified", page)
+
+    def test_scale_without_unit(self):
+        self.text(f"/scale/{SCALE_WITHOUT_UNIT}/")
+        self.text(f"/quantity-object/AS3/{SCALE_WITHOUT_UNIT}")
+
+    def test_quantity_object_with_conversion_to_missing_quantity_object(self):
+        # SC1 -> (AS3, SC1) has no QuantityObject; the page must still render.
+        self.assertIn("mass in gram", self.text("/quantity-object/AS2/SC1"))
+
+    def test_unknown_ids_return_404_page(self):
+        for url in ("/aspect/AS999", "/scale/SC999/", "/unit/UN999/", "/quantity-object/AS2/SC999",
+                    "/measurand/Nope/", "/measurand/Nope/export/xml", "/measurand/Nope/json",
+                    "/kcdbcmc/999/export/json", "/kcdbcmc/abc/export/json", "/no/such/page"):
+            with self.subTest(url=url):
+                response = self.get(url, 404)
+                self.assertIn("404: Not found", response.get_data(as_text=True))
+
+    # -- exports -------------------------------------------------------------
+
+    def test_taxonomy_export(self):
+        response = self.get("/taxonomy/export")
+        self.assertEqual(response.mimetype, "text/xml")
+        self.assertIn("attachment", response.headers["Content-Disposition"])
+        self.assertIn(b"Measure.Mass", response.data)
+
+    def test_measurand_export_xml(self):
+        response = self.get("/measurand/MeasureMass/export/xml")
+        self.assertEqual(response.mimetype, "text/xml")
+        self.assertIn(b"Measure.Mass", response.data)
+
+    def test_measurand_json(self):
+        data = self.get("/measurand/MeasureMass/json").get_json()
+        self.assertEqual(data["id"], "MeasureMass")
+        self.assertEqual(data["result_aspect_id"], "AS2")
+        self.assertEqual([p["name"] for p in data["parameters"]], ["Length"])
+        self.assertEqual(data["external_references"][0]["reference_url"], "https://example.org/")
+
+    def test_kcdb_exports(self):
+        cmcs = json.loads(self.get("/kcdbcmcs/export/json").data)
+        self.assertEqual([c["kcdbCode"] for c in cmcs], ["SIM-M-CA-0001"])
+        cmc = json.loads(self.get("/kcdbcmc/1/export/json").data)
+        self.assertEqual(cmc["kcdbCode"], "SIM-M-CA-0001")
+
+    # -- model diagrams --------------------------------------------------------
+
+    def test_model_diagrams(self):
+        for url in ("/model/mii", "/model/mlayer/quantity", "/model/mlayer/quantity_extd", "/model/mlayer/scale",
+                    "/model/mlayer/conversion", "/model/mlayer/cast", "/model/taxonomy/measurand",
+                    "/model/relations", "/model/kcdb"):
+            with self.subTest(url=url):
+                self.assertIn("digraph", self.text(url))
+
+    # -- measurand editor ------------------------------------------------------
+
+    def test_measurand_editor_get(self):
+        self.assertIn("MeasureMass", self.text("/measurand/editor"))
+
+    def test_measurand_editor_post_generates_xml_without_saving(self):
+        form = {
+            "existing_measurand_id": "",
+            "id": "MeasureNewThing",
+            "name": "Measure.NewThing",
+            "definition": "A new measurand.",
+            "result": "NewThing",
+            "result_quantity": "mass",
+            "result_aspect_id": "AS2",
+            "discipline_id": "",
+            "processtype": "Measure",
+            "parameters-0-name": "Length",
+            "parameters-0-quantity": "length",
+            "parameters-0-aspect_id": "AS3",
+            "parameters-0-definition": "A length.",
+            "external_references-0-category_name": "Example",
+            "external_references-0-category_value": "value",
+            "external_references-0-reference_name": "Ref",
+            "external_references-0-reference_url": "https://example.org/",
+        }
+        response = self.client.post("/measurand/editor", data=form)
+        self.assertEqual(response.status_code, 200)
+        page = response.get_data(as_text=True)
+        self.assertIn("XML generated", page)
+        self.assertIn("Measure.NewThing", page)
+        with self.app.app_context():
+            self.assertIsNone(get_session().get(MeasurandTaxon, "MeasureNewThing"))
+
+    # -- method and crawler policy --------------------------------------------
+
+    def test_read_only_routes_reject_post(self):
+        for url in ("/scale/SC1/", "/unit/UN1/", "/measurand/MeasureMass/", "/measurand/MeasureMass/export/xml",
+                    "/kcdbcmc/1/export/json"):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.post(url).status_code, 405)
+
+    def test_robots_txt(self):
+        response = self.get("/robots.txt")
+        self.assertEqual(response.mimetype, "text/plain")
+        body = response.get_data(as_text=True)
+        for rule in ("Disallow: /admin/", "Disallow: /api/", "Disallow: /model/"):
+            self.assertIn(rule, body)
+
+
+class LinkifyTest(unittest.TestCase):
+    def test_links_urls_and_escapes_text(self):
+        html = str(linkify("https://a.org/x, see <b>book</b>; http://b.org"))
+        self.assertEqual(
+            html,
+            '<a href="https://a.org/x">https://a.org/x</a>, see &lt;b&gt;book&lt;/b&gt;; '
+            '<a href="http://b.org">http://b.org</a>',
+        )
+
+    def test_empty(self):
+        self.assertEqual(linkify(None), "")
+        self.assertEqual(linkify(""), "")
+
+
+if __name__ == "__main__":
+    unittest.main()

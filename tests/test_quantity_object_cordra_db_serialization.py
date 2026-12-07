@@ -22,19 +22,14 @@ Instead, they validate the internal contract:
         -> QuantityObjectSchema serialization
         -> Cordra content mapping
 
-This is intended to sit beside test_dbinit.py and provide
-coverage for the Cordra serialization path.
+Uses the JSON-seeded database shared with test_dbinit.py (tests/seeded.py).
 """
 
-import tempfile
 import unittest
-from pathlib import Path
 
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
-from miiflask.flask.db import create_schema
-from miiflask.flask.models import mlayer
 from miiflask.flask.models.mlayer import QuantityObject
 from miiflask.flask.models.schemas import QuantityObjectSchema
 from miiflask.flask.serializers.cordra import (
@@ -42,47 +37,21 @@ from miiflask.flask.serializers.cordra import (
     quantity_object_to_cordra_content,
     REPRESENTED_QUANTITY_CONTEXT,
 )
-from tests.resources import MLAYER_JSON_DIR, require_resources
-
-from miiflask.mappers.mlayer_json_mapper import (
-    MlayerJsonImportConfig,
-    MlayerJsonMapper,
-)
+from tests.seeded import json_database
 
 
 class QuantityObjectCordraDbSerializationTestCase(unittest.TestCase):
-    def setUp(self):
-        self.mlayer_json_dir = MLAYER_JSON_DIR
-        require_resources(self, self.mlayer_json_dir)
+    @classmethod
+    def setUpClass(cls):
+        # Shared, read-only JSON-seeded database (tests/seeded.py).
+        sqlite_path, rc = json_database()
+        if rc != 0:
+            raise AssertionError(f"dbinit.py json failed (exit {rc})")
+        cls.engine = create_engine(f"sqlite:///{sqlite_path}", future=True)
 
-        self.tmpdir = tempfile.TemporaryDirectory()
-        self.data_dir = Path(self.tmpdir.name)
-        self.sqlite_path = self.data_dir / "miiflask.db"
-
-        mlayer_config = MlayerJsonImportConfig(
-            json_dir=self.mlayer_json_dir,
-            sqlite_path=self.sqlite_path,
-            drop_create=True,
-            strict=True,
-            batch_size=1000,
-        )
-
-        mlayer_mapper = MlayerJsonMapper(
-            config=mlayer_config,
-            models_module=mlayer,
-        )
-
-        mlayer_mapper.run()
-
-        self.engine = create_engine(
-            f"sqlite:///{self.sqlite_path}",
-            future=True,
-        )
-
-        create_schema(self.engine)
-
-    def tearDown(self):
-        self.tmpdir.cleanup()
+    @classmethod
+    def tearDownClass(cls):
+        cls.engine.dispose()
 
     def _get_mass_ratio_kilogram_quantity_object(self, session):
         """
