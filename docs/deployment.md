@@ -24,7 +24,7 @@ Next to the database, `init.sh` keeps a stamp, `miiflask.db.pin`, which records 
 measurand-taxonomy v0.3.0-beta <sha256 of MeasurandTaxonomyCatalog.xml>     (from resources.lock.json)
 m-layer v1.1.0 <sha256 of manifest.json> <sha256 of m_layer.dmp>
 schema <sha256 of the ORM table DDL>
-seeder <sha256 of dbinit_sqldump.py and miiflask/mappers/>
+seeder <sha256 of dbinit.py and miiflask/mappers/ (except compare.py)>
 token <value of MIIFLASK_SEED_TOKEN, may be empty>
 ```
 
@@ -52,7 +52,7 @@ In the container image, the pinned resources are fetched and verified at build t
 | 1 | App update: routes, templates, config, dependencies | New image | No: the stamp still matches | Deploy the new tag |
 | 2 | New data: a new taxonomy or m-layer tag | `resources.lock.json`, so a new image | **Yes, automatic** (data line changes) | Bump the pins (below), release, deploy |
 | 3 | Data model change: tables or columns | `miiflask/flask/models/`, so a new image | **Yes, automatic** (`schema` line changes) | Deploy the new tag |
-| 4 | Seeder or importer change that alters the data but not the tables | `dbinit_sqldump.py`, `miiflask/mappers/` | **Yes, automatic** (`seeder` line changes) | Deploy the new tag |
+| 4 | Seeder or importer change that alters the data but not the tables | `dbinit.py`, `miiflask/mappers/` | **Yes, automatic** (`seeder` line changes) | Deploy the new tag |
 | 5 | Roll back to an earlier image | Older pins, schema and seeder | **Yes, automatic** if they differ | Redeploy the earlier tag |
 | 6 | Re-seed with nothing changed (suspected corruption, or a test environment edited through `/admin`) | Nothing | Only on request | Change `MIIFLASK_SEED_TOKEN`, or delete the database (see Azure below) |
 | 7 | First deploy, a new environment, or an empty volume | No database | Yes | Deploy; the first start seeds |

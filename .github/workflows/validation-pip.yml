@@ -45,8 +45,8 @@ jobs:
       - name: Validate mlayer object serialization
         run: python -m unittest tests/test_quantity_object_serialization.py
 
-      - name: Validate taxonomy and mlayer
-        run: python -m unittest tests/test_validate_db_json.py
+      - name: Validate seeding (dbinit.py json, sql-dump, compare)
+        run: python -m unittest tests/test_dbinit.py
 
       - name: Validate cordra db serialization
         run: python -m unittest tests/test_quantity_object_cordra_db_serialization.py
