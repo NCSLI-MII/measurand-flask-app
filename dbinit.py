@@ -19,6 +19,9 @@ Seeding steps:
   3. JSON only: check row counts against the m-layer manifest.json.
   4. Import the measurand taxonomy (unless --skip-taxonomy), then compare a
      roundtrip of it against the source (unless --skip-taxonomy-roundtrip).
+  5. With --kcdb (init.sh passes it): import the BIPM KCDB reference data
+     and CMCs from the committed files in resources/kcdb, linking CMCs to
+     taxa by name.
 
 Exit status is 0 on success and 1 on any failure: an importer error, a row
 count that does not match the manifest, or (with --strict) a taxonomy
@@ -41,15 +44,20 @@ import miiflask.flask.models  # noqa: F401  (registers every table on Base.metad
 from miiflask.flask.db import Base
 from miiflask.flask.models import mlayer
 from miiflask.mappers.compare import CompareOptions, MlayerDatabaseComparator
+from miiflask.mappers.kcdb_mapper import KcdbMapper
 from miiflask.mappers.mlayer_json_mapper import MlayerJsonImportConfig, MlayerJsonMapper
 from miiflask.mappers.mlayer_sql_dump_mapper import (
     MlayerDumpImportConfig,
     MlayerSqlDumpMapper,
 )
 from miiflask.mappers.taxonomy_mapper_v2 import TaxonomyMapper, ValidationError
-from miiflask.seed_resources import resource_path
+from miiflask.seed_resources import REPO_ROOT, resource_path
 
 LOG = logging.getLogger("dbinit")
+
+KCDB_DIR = REPO_ROOT / "resources" / "kcdb"
+# CMC file of the 2024 workshop demo: physics CMCs, some EM CMCs tagged with taxa.
+KCDB_CMC_DATA = "kcdb_cmc_physics_em_taxons_workshop_2024_demo.json"
 
 # m-layer manifest collection -> (table, extra WHERE clause)
 MANIFEST_TABLES = {
@@ -147,6 +155,33 @@ def import_taxonomy(args: argparse.Namespace) -> None:
         engine.dispose()
 
 
+def import_kcdb(args: argparse.Namespace) -> KcdbMapper:
+    """Load KCDB reference data and CMCs from local files. Taxon names in the
+    CMC file that match no loaded taxon are reported, not fatal: they wait on
+    taxonomy releases (e.g. measurand-taxonomy #277, #278)."""
+    LOG.info("Importing KCDB CMCs from %s", args.kcdb_dir / args.kcdb_cmc_data)
+    parms = {
+        "use_api": False,
+        "use_cmc_api": False,
+        "update_resources": False,
+        "kcdb": str(args.kcdb_dir),
+        "kcdb_cmc_data": args.kcdb_cmc_data,
+        "kcdb_cmc_api_countries": [],
+    }
+    engine = create_engine(f"sqlite:///{args.sqlite}", future=True)
+    try:
+        with Session(engine) as session:
+            mapper = KcdbMapper(session, parms)
+            mapper.loadServices()
+            session.commit()
+    finally:
+        engine.dispose()
+    if mapper.unmatched_measurands:
+        LOG.warning("KCDB CMCs reference taxa not in the loaded taxonomy (CMCs left unlinked): %s",
+                    dict(mapper.unmatched_measurands))
+    return mapper
+
+
 # -----------------------------------------------------------------------------
 # Commands
 # -----------------------------------------------------------------------------
@@ -154,7 +189,10 @@ def import_taxonomy(args: argparse.Namespace) -> None:
 
 def cmd_seed(args: argparse.Namespace) -> int:
     source = args.json_dir if args.source == "json" else args.dump
-    for path, what in ((source, "M-Layer source"), (None if args.skip_taxonomy else args.taxonomy_xml, "taxonomy XML")):
+    kcdb_file = args.kcdb_dir / args.kcdb_cmc_data if args.kcdb else None
+    for path, what in ((source, "M-Layer source"),
+                       (None if args.skip_taxonomy else args.taxonomy_xml, "taxonomy XML"),
+                       (kcdb_file, "KCDB CMC file")):
         if path is not None and not Path(path).exists():
             raise SeedError(f"{what} not found: {path} (run `sh init.sh --fetch-only`?)")
 
@@ -166,6 +204,10 @@ def cmd_seed(args: argparse.Namespace) -> int:
         LOG.info("Skipping taxonomy import (--skip-taxonomy)")
     else:
         import_taxonomy(args)
+    if args.kcdb:
+        if args.skip_taxonomy:
+            LOG.warning("--kcdb with --skip-taxonomy: CMCs cannot be linked to taxa")
+        import_kcdb(args)
     LOG.info("Seeded %s", args.sqlite)
     return 0
 
@@ -206,6 +248,10 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--taxonomy-xml", type=Path, default=_default("measurand-taxonomy", "taxonomy_xml"))
         p.add_argument("--skip-taxonomy", action="store_true", help="import M-Layer only")
         p.add_argument("--skip-taxonomy-roundtrip", action="store_true")
+        p.add_argument("--kcdb", action="store_true",
+                       help="also import KCDB reference data and CMCs from --kcdb-dir")
+        p.add_argument("--kcdb-dir", type=Path, default=KCDB_DIR, help="KCDB reference data directory")
+        p.add_argument("--kcdb-cmc-data", default=KCDB_CMC_DATA, help="CMC file name in --kcdb-dir")
         p.set_defaults(func=cmd_seed)
 
     p = sub.add_parser("json", help="seed from M-Layer JSON (deployment path)")

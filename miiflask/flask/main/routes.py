@@ -9,6 +9,7 @@
 
 """
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 from flask import abort, flash, jsonify, make_response, render_template, request, url_for
 from graphviz import Digraph
 
@@ -149,13 +150,18 @@ def taxonomy():
 
 @bp.route("/kcdbcmcs/")
 def kcdbcmcs():
-    cmcs = get_session().scalars(select(KcdbCmc)).all()
+    cmcs = get_session().scalars(select(KcdbCmc).options(selectinload(KcdbCmc.measurands))).all()
     return render_template("kcdbcmcs.html", cmcs=cmcs)
 
 
 @bp.route("/kcdbcmcs/export/json")
 def kcdbcmcs_export_json():
-    cmcs = get_session().scalars(select(KcdbCmc)).all()
+    # Eager loading: about 4 s instead of 27 s for the 15,820 CMCs (the single
+    # gunicorn worker times out at 30 s).
+    stmt = select(KcdbCmc).options(*(selectinload(getattr(KcdbCmc, rel)) for rel in (
+        "parameters", "measurands", "tags", "area", "branch", "service", "subservice",
+        "individualservice", "instrument", "instrumentmethod", "quantity")))
+    cmcs = get_session().scalars(stmt).all()
     schema = cmc_schema.dumps(cmcs, many=True, indent=4)
     response = make_response(schema)
     response.headers["Content-Disposition"] = "attachment; filename=export_cmcs.json"
@@ -168,7 +174,7 @@ def kcdbcmcs_auv():
 
     session = get_session()
 
-    stmt = select(KcdbCmc).where(
+    stmt = select(KcdbCmc).options(selectinload(KcdbCmc.measurands)).where(
         KcdbCmc.area.has(KcdbArea.label == "AUV")
     )
 
@@ -182,7 +188,7 @@ def kcdbcmcs_em():
     
     session = get_session()
 
-    stmt = select(KcdbCmc).where(
+    stmt = select(KcdbCmc).options(selectinload(KcdbCmc.measurands)).where(
         KcdbCmc.area.has(KcdbArea.label == "EM")
     )
 
@@ -195,7 +201,7 @@ def kcdbcmcs_em():
 def kcdbcmcs_l():
     session = get_session()
 
-    stmt = select(KcdbCmc).where(
+    stmt = select(KcdbCmc).options(selectinload(KcdbCmc.measurands)).where(
         KcdbCmc.area.has(KcdbArea.label == "L")
     )
 
@@ -207,7 +213,7 @@ def kcdbcmcs_l():
 def kcdbcmcs_m():
     session = get_session()
 
-    stmt = select(KcdbCmc).where(
+    stmt = select(KcdbCmc).options(selectinload(KcdbCmc.measurands)).where(
         KcdbCmc.area.has(KcdbArea.label == "M")
     )
 
@@ -219,7 +225,7 @@ def kcdbcmcs_m():
 def kcdbcmcs_pr():
     session = get_session()
 
-    stmt = select(KcdbCmc).where(
+    stmt = select(KcdbCmc).options(selectinload(KcdbCmc.measurands)).where(
         KcdbCmc.area.has(KcdbArea.label == "PR")
     )
 
@@ -231,7 +237,7 @@ def kcdbcmcs_pr():
 def kcdbcmcs_t():
     session = get_session()
 
-    stmt = select(KcdbCmc).where(
+    stmt = select(KcdbCmc).options(selectinload(KcdbCmc.measurands)).where(
         KcdbCmc.area.has(KcdbArea.label == "T")
     )
 
@@ -243,7 +249,7 @@ def kcdbcmcs_t():
 def kcdbcmcs_tf():
     session = get_session()
 
-    stmt = select(KcdbCmc).where(
+    stmt = select(KcdbCmc).options(selectinload(KcdbCmc.measurands)).where(
         KcdbCmc.area.has(KcdbArea.label == "TF")
     )
 

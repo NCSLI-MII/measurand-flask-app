@@ -145,8 +145,15 @@ Each run prepares the schema once, imports M-Layer, checks the JSON row counts a
 | `--skip-taxonomy` | import M-Layer only |
 | `--skip-taxonomy-roundtrip` | skip the roundtrip check (init.sh uses this) |
 | `--json-dir`, `--dump`, `--taxonomy-xml` | use local copies instead of the pinned resources |
+| `--kcdb` | also load the KCDB CMCs (init.sh does); `--kcdb-dir`, `--kcdb-cmc-data` choose the files |
 
 Deployment uses the JSON path, which follows the official API-style data. The SQL dump from the same m-layer tag is for testing and comparison.
+
+**KCDB CMCs:** `--kcdb` loads the BIPM KCDB reference data and calibration and measurement capabilities (CMCs) from the files committed in `resources/kcdb`. `init.sh` passes it, so the deployed app includes them. The default CMC file is the 2024 workshop demo: 15,820 physics CMCs, some of the EM CMCs tagged with measurand taxa. CMCs are linked to taxa by name, so the taxonomy is loaded first. Measurand pages list their CMCs, and the `/kcdbcmcs/` pages list CMCs with their measurands. The step takes about 30 s.
+
+Taxon names in the CMC file that are not in the pinned taxonomy are reported, and those CMCs are left unlinked. Currently that is `Source.Voltage.AC` (98 CMCs) and `Measure.Voltage.AC.Sinewave` (1), requested in measurand-taxonomy [#277](https://github.com/NCSLI-MII/measurand-taxonomy/issues/277) and [#278](https://github.com/NCSLI-MII/measurand-taxonomy/issues/278). Once a taxonomy release includes them, bumping the pin links them; no code changes are needed.
+
+The `resources/kcdb` files are committed (not in `resources.lock.json`). A changed file changes the database stamp, so the next deploy re-seeds.
 
 **Comparing the two import paths:**
 

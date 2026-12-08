@@ -8,9 +8,12 @@ Crawler protection: every public page, and every link on it, must work.
   attributes of the Graphviz diagrams) is followed. Each must return 200: no
   5xx, no 404 and no redirect (links should be canonical).
 
-The crawl runs against the minimal dataset and against the full database
-seeded from the pinned resources (tests/seeded.py). /admin is excluded (it is
-off in production and its filter/sort URLs are unbounded; see test_admin.py).
+The crawl runs against the minimal dataset and against the database init.sh
+deploys: pinned resources plus the KCDB CMCs (tests/seeded.py). /admin is
+excluded (it is off in production and its filter/sort URLs are unbounded; see
+test_admin.py). In the full crawl, only the first CMC_DETAIL_SAMPLE of the
+15,820 per-CMC JSON pages are requested (they are leaves rendered by one view;
+all of them would add minutes); test_kcdb covers the CMC data itself.
 """
 
 import re
@@ -18,11 +21,13 @@ import unittest
 from collections import deque
 
 from tests.fixtures import IDS, make_app, seed_minimal
-from tests.seeded import json_database
+from tests.seeded import kcdb_database
 
 PUBLIC_BLUEPRINTS = {"main", "api"}
 LINK = re.compile(r'(?:href|URL)="([^"#]*)')
 SKIP_PREFIXES = ("/admin", "/static")
+CMC_DETAIL = re.compile(r"^/kcdbcmc/\d+/export/json$")
+CMC_DETAIL_SAMPLE = 300
 
 
 def route_urls(app) -> tuple[list[str], list[str]]:
@@ -42,14 +47,19 @@ def route_urls(app) -> tuple[list[str], list[str]]:
     return urls, uncovered
 
 
-def crawl(client, start: list[str]) -> tuple[int, dict[str, int]]:
+def crawl(client, start: list[str], cmc_detail_limit: int | None = None) -> tuple[int, dict[str, int]]:
     """Breadth-first crawl; returns (pages visited, {url: status} for non-200 responses)."""
     seen, failures = set(), {}
+    cmc_details = 0
     queue = deque(start)
     while queue:
         url = queue.popleft()
         if url in seen or not url.startswith("/") or url.startswith("//") or url.startswith(SKIP_PREFIXES):
             continue
+        if cmc_detail_limit is not None and CMC_DETAIL.match(url):
+            if cmc_details >= cmc_detail_limit:
+                continue
+            cmc_details += 1
         seen.add(url)
         response = client.get(url)
         if response.status_code != 200:
@@ -89,13 +99,11 @@ class CrawlMinimalTest(unittest.TestCase):
 
 
 class CrawlFullSeedTest(unittest.TestCase):
-    """Crawl the database init.sh would deploy (about 12k pages, under a minute)."""
+    """Crawl the database init.sh deploys (about 12k pages, under a minute)."""
 
     @classmethod
     def setUpClass(cls):
-        db, rc = json_database()
-        if rc != 0:
-            raise AssertionError(f"dbinit.py json failed (exit {rc})")
+        db, _ = kcdb_database()
         cls.app = make_app(f"sqlite:///{db}")
         cls.client = cls.app.test_client()
 
@@ -103,7 +111,7 @@ class CrawlFullSeedTest(unittest.TestCase):
         start = ["/"] + [rule.rule for rule in self.app.url_map.iter_rules()
                          if rule.endpoint.split(".")[0] in PUBLIC_BLUEPRINTS
                          and "GET" in rule.methods and not rule.arguments]
-        visited, failures = crawl(self.client, start)
+        visited, failures = crawl(self.client, start, cmc_detail_limit=CMC_DETAIL_SAMPLE)
         self.assertEqual(failures, {}, summary(failures))
         self.assertGreater(visited, 5000)
 

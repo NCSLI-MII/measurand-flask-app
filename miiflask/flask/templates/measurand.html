@@ -19,6 +19,28 @@
             <b>Parameters: </b>: {{ measurand.parameters| join(', ') }}
         </div>
     </div>
+    <div class="content">
+        <div class="kcdb">
+            <b>KCDB CMCs ({{ measurand.kcdbcmcs | length }}):</b>
+            {% if measurand.kcdbcmcs %}
+            <table class="table table-sm">
+                <thead><tr><th>KCDB code</th><th>Area</th><th>Quantity</th><th>Details</th></tr></thead>
+                <tbody>
+                {% for c in measurand.kcdbcmcs | sort(attribute='kcdbCode') %}
+                <tr>
+                    <td><a href="https://si-digital-framework.org/kcdb-cmc/{{ c.kcdbCode }}">{{ c.kcdbCode }}</a></td>
+                    <td>{{ c.area.label if c.area else '' }}</td>
+                    <td>{{ c.quantity.value if c.quantity else '' }}</td>
+                    <td><a href="{{ url_for('main.kcdbcmc_export_json', kcdbcmc_id=c.id) }}">JSON</a></td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            none linked
+            {% endif %}
+        </div>
+    </div>
 
     <div id="graph"></div>
 
