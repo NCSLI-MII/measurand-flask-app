@@ -53,13 +53,13 @@ class QuantityObject(Base):
             "comment": "Association between a measurement scale and the quantity aspect."
             }
     
-    scale_id: Mapped[int] = \
+    scale_id: Mapped[str] = \
         mapped_column(ForeignKey('scale.id'),
                 primary_key=True,
                 comment="scale identifier",
                 doc="core")
     
-    aspect_id: Mapped[int] = \
+    aspect_id: Mapped[str] = \
         mapped_column(ForeignKey('aspect.id'),
                 primary_key=True,
                 comment="aspect identifier",
@@ -245,7 +245,7 @@ class Scale(Base):
     prefix: Mapped['Prefix'] = relationship()
     
     # scale | root_scale_id | [impl] Canonical scale without prefixes; NULL for root scales.
-    root_scale_id: Mapped[Optional[int]] = \
+    root_scale_id: Mapped[Optional[str]] = \
         mapped_column(ForeignKey('scale.id'),
                 comment="Canonical scale without prefixes; NULL for root scales.",
                 doc="impl")
