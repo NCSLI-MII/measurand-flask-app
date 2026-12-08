@@ -116,6 +116,16 @@ class CordraIdPatchTest(unittest.TestCase):
         response = self.client.patch("/api/represented_quantity/AS2/SC999/cordra/", json={"cordra_id": "x"})
         self.assertEqual(response.status_code, 404)
 
+    def test_duplicate_cordra_id_is_409(self):
+        url_sc2 = "/api/represented_quantity/AS2/SC2/cordra/"
+        self.assertEqual(self.client.patch(url_sc2, json={"cordra_id": "test/dup"}).status_code, 200)
+        response = self.client.patch("/api/represented_quantity/AS3/SC3/cordra/", json={"cordra_id": "test/dup"})
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.get_json()["status"], 409)
+        # The session was rolled back: the app keeps working and AS3/SC3 is unchanged.
+        data = self.client.get("/api/represented_quantity/AS3/SC3/").get_json()
+        self.assertIsNone(data["cordra_id"])
+
     def test_sets_cordra_id(self):
         response = self.client.patch(self.URL, json={"cordra_id": "test/abc"})
         self.assertEqual(response.status_code, 200)
