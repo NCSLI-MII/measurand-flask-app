@@ -6,13 +6,26 @@
 # Distributed under terms of the Copyright © Her Majesty the Queen in Right of Canada, as represented by the Minister of Statistics Canada, 2019. license.
 
 """
+Load BIPM KCDB reference data and CMCs.
 
+Local mode (use_api=False, use_cmc_api=False) reads the committed files in
+``parms['kcdb']`` and is what ``dbinit.py --kcdb`` runs. CMCs are linked to
+measurand taxa by name, so the taxonomy must be loaded first; names that match
+no taxon are counted in ``unmatched_measurands``. The API modes fetch from the
+BIPM KCDB API (and can rewrite the local files with update_resources).
 """
-import requests
 import json
+import logging
+from collections import Counter
+
+import requests
+from sqlalchemy import select
+
 from miiflask.flask.models import schemas
 from miiflask.flask.models import kcdb as model
 from miiflask.flask.models.taxonomy import MeasurandTaxon
+
+LOG = logging.getLogger("kcdb_mapper")
 
 
 class KcdbMapper:
@@ -42,9 +55,13 @@ class KcdbMapper:
             'cmc': schemas.KcdbCmcSchema()
         }
         self.Session = session
+        # CMC -> taxon linking (local mode)
+        self._taxa_by_name = None
+        self.linked_measurands = Counter()
+        self.unmatched_measurands = Counter()
 
     def _getRefDataQuantities(self):
-        print("Get Reference data quantities from KCDB API")
+        LOG.info("Get reference data quantities from the KCDB API")
         output = requests.get(f'{self.api_ref}/quantity', headers=self.headers)
         result = json.loads(output.content)
         for q in result["referenceData"]:
@@ -56,7 +73,7 @@ class KcdbMapper:
 
         self._getRefDataQuantities()
 
-        print("Get REference data from KCDB API")
+        LOG.info("Get reference data from the KCDB API")
         output = requests.get(f'{self.api_ref}/metrologyArea',
                               headers=self.headers,
                               params={'domainCode': 'PHYSICS'})
@@ -81,7 +98,7 @@ class KcdbMapper:
                                          headers=self.headers
                                          )
             result_branch = json.loads(output_branch.content)
-            print(area)
+            LOG.info("KCDB area %s", area.get('label'))
             self._transformKcdbObject(area,
                                       model.KcdbArea,
                                       self._schemas['area'])
@@ -112,15 +129,10 @@ class KcdbMapper:
                         try:
                             result_idvservice = json.loads(output_idvservice.content)
                         except Exception:
-                            print("Invalid Subservice id")
-                            print(area['value'],
-                                  branch['label'],
-                                  branch['value'],
-                                  service['label'],
-                                  service['value'],
-                                  subservice['label'],
-                                  subservice['value']
-                                  )
+                            LOG.warning("Invalid subservice id: %s / %s %s / %s %s / %s %s",
+                                        area['value'], branch['label'], branch['value'],
+                                        service['label'], service['value'],
+                                        subservice['label'], subservice['value'])
                             continue
                         for idvservice in result_idvservice['referenceData']:
                             id_v = ".".join([area['label'],
@@ -150,102 +162,47 @@ class KcdbMapper:
                                                       )
                             self._transformKcdbServiceClass(serviceClass)
 
+    def _ref(self, type_, ref):
+        """Reference-data object for {'id': ...} (or None), via the identity map."""
+        return self.Session.get(type_, ref['id']) if ref else None
+
+    def _taxon(self, name):
+        if self._taxa_by_name is None:
+            self._taxa_by_name = {t.name: t for t in self.Session.scalars(select(MeasurandTaxon))}
+        return self._taxa_by_name.get(name)
+
     def _getCmcMetadataLocal(self, cmc, obj):
-        area = (self.Session.query(model.KcdbArea)
-                .filter(model.KcdbArea.id == obj['area']['id'])
-                .first()
-                )
-        branch = (self.Session.query(model.KcdbBranch)
-                  .filter(model.KcdbBranch.id == obj['branch']['id'])
-                  .first()
-                  )
-        if obj['service']:
-            service = (self.Session.query(model.KcdbService)
-                       .filter(model.KcdbService.id == obj['service']['id'])
-                       .first()
-                      )
-        else:
-            service = None
+        # Linking measurands is only possible with local metadata (by taxon name).
+        for m in obj['measurands'] or []:
+            measurand = self._taxon(m['name'])
+            if measurand is None:
+                self.unmatched_measurands[m['name']] += 1
+            else:
+                self.linked_measurands[m['name']] += 1
+                cmc.measurands.append(measurand)
 
-        if obj['subservice']:
-            subservice = (self.Session.query(model.KcdbSubservice)
-                          .filter(model.KcdbSubservice.id == obj['subservice']['id'])
-                          .first()
-                         )
-        else:
-            subservice = None
-        
-        if obj['individualservice']:
+        for attr, type_ in (('area', model.KcdbArea),
+                            ('branch', model.KcdbBranch),
+                            ('service', model.KcdbService),
+                            ('subservice', model.KcdbSubservice),
+                            ('individualservice', model.KcdbIndividualService),
+                            ('quantity', model.KcdbQuantity)):
+            ref = self._ref(type_, obj[attr])
+            if ref is not None:
+                setattr(cmc, attr, ref)
 
-            individualservice = (self.Session.query(model.KcdbIndividualService)
-                                 .filter(model.KcdbIndividualService.id == obj['individualservice']['id'])
-                                 .first()
-                                )
-        else:
-            individualservice = None
-        
-        if obj['quantity']:
-            quantity = (self.Session.query(model.KcdbQuantity)
-                        .filter(model.KcdbQuantity.id == obj['quantity']['id'])
-                        .first()
-                       )
-        else:
-            quantity = None
+        # Instruments and methods not in the reference data are created from the value.
+        for attr, type_ in (('instrument', model.KcdbInstrument),
+                            ('instrumentmethod', model.KcdbInstrumentMethod)):
+            if not obj[attr]:
+                continue
+            ref = self._ref(type_, obj[attr]) if isinstance(obj[attr], dict) else None
+            if ref is None:
+                ref = type_()
+                ref.value = obj[attr]
+                self.Session.add(ref)
+            setattr(cmc, attr, ref)
 
-        if obj['instrument']:
-            instrument = (self.Session.query(model.KcdbInstrument)
-                          .filter(model.KcdbInstrument.id == obj['instrument']['id'])
-                          .first()
-                         )
-        else:
-            instrument = None
-        if obj['instrumentmethod']:
-            instrumentMethod = (self.Session.query(model.KcdbInstrumentMethod)
-                                .filter(model.KcdbInstrumentMethod.id == obj['instrumentmethod']['id'])
-                                .first()
-                                )
-        else:
-            instrumentMethod = None
-        
-        # Linking measurands only possible with local metadata
-
-        if obj['measurands']:
-            for m in obj['measurands']:
-                measurand = (self.Session.query(MeasurandTaxon).
-                             filter(MeasurandTaxon.name == m['name']).
-                             first()
-                             )
-                if measurand:
-                    cmc.measurands.append(measurand)
-
-        if area:
-            cmc.area = area
-        if branch:
-            cmc.branch = branch
-        if service:
-            cmc.service = service
-        if subservice:
-            cmc.subservice = subservice
-        if individualservice:
-            cmc.individualservice = individualservice
-        if quantity:
-            cmc.quantity = quantity
-        if instrument:
-            cmc.instrument = instrument
-        else:
-            if obj['instrument']:
-                instrument = model.KcdbInstrument()
-                instrument.value = obj['instrument']
-                self.Session.add(instrument)
-                cmc.instrument = instrument
-        if instrumentMethod:
-            cmc.instrumentmethod = instrumentMethod
-        else:
-            if obj['instrumentmethod']:
-                instrumentMethod = model.KcdbInstrumentMethod()
-                instrumentMethod.value = obj['instrumentmethod']
-                self.Session.add(instrumentMethod)
-                cmc.instrumentmethod = instrumentMethod
         for parm in obj['parameters']:
             parameter = model.KcdbParameter()
             parameter.name = parm['name']
@@ -254,9 +211,7 @@ class KcdbMapper:
             cmc.parameters.append(parameter)
 
     def _getCmcMetadata(self, cmc, obj):
-        print(f'Linking CMC {cmc.id}, {cmc.kcdbCode} with metadata')
-        print(f'Kcdb cmc object {obj["id"]}, {obj["kcdbCode"]}')
-        print(obj)
+        LOG.debug('Linking CMC %s, %s with metadata', cmc.id, cmc.kcdbCode)
         area = (self.Session.query(model.KcdbArea)
                 .filter(model.KcdbArea.label == obj['metrologyAreaLabel'])
                 .first()
@@ -331,35 +286,32 @@ class KcdbMapper:
             self.Session.add(parameter)
             cmc.parameters.append(parameter)
 
-        print(cmc.instrumentmethod)
 
     def _getPhysicsCmcDataLocal(self):
         with open(f'{self._kcdb_path}/{self._kcdb_cmc_data}') as f:
             objs = json.load(f)
+        with self.Session.no_autoflush:
             for obj in objs:
-                cmc = (
-                        self.Session.query(model.KcdbCmc)
-                        .filter(model.KcdbCmc.id == obj['id'])
-                        .first()
-                        )
-                if not cmc:
-                    payload = {
-                        'id': obj['id'],
-                        'kcdbCode': obj['kcdbCode'],
-                        'baseUnit': obj['baseUnit'],
-                        'uncertaintyBaseUnit': obj['uncertaintyBaseUnit'],
-                        'internationalStandard': obj.get('internationalStandard', None),
-                        'comments': obj.get('comments', None),
-                    }
-                    cmc = self._schemas["cmc"].load(
-                        payload, session=self.Session
-                    )
-                    self.Session.add(cmc)
-                    try:
-                        self._getCmcMetadataLocal(cmc, obj)
-                    except Exception as e:
-                        print(obj)
-                        raise
+                if self.Session.get(model.KcdbCmc, obj['id']) is not None:
+                    continue
+                payload = {
+                    'id': obj['id'],
+                    'kcdbCode': obj['kcdbCode'],
+                    'baseUnit': obj['baseUnit'],
+                    'uncertaintyBaseUnit': obj['uncertaintyBaseUnit'],
+                    'internationalStandard': obj.get('internationalStandard', None),
+                    'comments': obj.get('comments', None),
+                }
+                cmc = self._schemas["cmc"].load(payload, session=self.Session)
+                self.Session.add(cmc)
+                try:
+                    self._getCmcMetadataLocal(cmc, obj)
+                except Exception:
+                    LOG.error("Failed to load CMC %s (%s)", obj.get('id'), obj.get('kcdbCode'))
+                    raise
+        LOG.info("Loaded %s CMCs from %s; taxon links %s, unmatched taxon names %s",
+                 len(objs), self._kcdb_cmc_data, sum(self.linked_measurands.values()),
+                 dict(self.unmatched_measurands) or "none")
 
     def _getPhysicsCmcData(self):
         api_ref = 'https://www.bipm.org/api/kcdb/cmc/searchData/physics'
@@ -376,7 +328,7 @@ class KcdbMapper:
 
         for area in self.Session.query(model.KcdbArea).all():
             data['metrologyAreaLabel'] = area.label
-            print(f"Request CMC for {area}")
+            LOG.info("Request CMCs for %s", area)
             data['page'] = 0
             while True:
                 output = requests.post(f'{api_ref}',
@@ -384,8 +336,6 @@ class KcdbMapper:
                                        data=json.dumps(data)
                                        )
                 result = json.loads(output.content)
-                if data['page'] == 0:
-                    print(result['data'][0].keys())
                 if len(result['data']) == 0:
                     break
                 data['page'] = data['page']+1
@@ -411,9 +361,9 @@ class KcdbMapper:
                             )
                             self.Session.add(cmc)
                             self._getCmcMetadata(cmc, obj)
-                        except Exception as e:
-                            print(obj)
-                            raise e
+                        except Exception:
+                            LOG.error("Failed to load CMC %s", obj.get('id'))
+                            raise
 
     def _dumpKcdbRefData(self, out_, type_, schema_):
         with open(f'{self._kcdb_path}/kcdb_{out_}.json', 'w') as fs:
@@ -432,41 +382,41 @@ class KcdbMapper:
     def dumpKcdbRefData(self):
         self._dumpKcdbRefData('area',
                               model.KcdbArea,
-                              model.KcdbAreaSchema()
+                              self._schemas["area"]
                               )
         self._dumpKcdbRefData('branch',
                               model.KcdbBranch,
-                              model.KcdbBranchSchema()
+                              self._schemas["branch"]
                               )
         self._dumpKcdbRefData('service',
                               model.KcdbService,
-                              model.KcdbServiceSchema()
+                              self._schemas["service"]
                               )
         self._dumpKcdbRefData('subservice',
                               model.KcdbSubservice,
-                              model.KcdbSubserviceSchema()
+                              self._schemas["subservice"]
                               )
         self._dumpKcdbRefData('individualservice',
                               model.KcdbIndividualService,
-                              model.KcdbIndividualServiceSchema()
+                              self._schemas["individualservice"]
                               )
         self._dumpKcdbRefData('quantity',
                               model.KcdbQuantity,
-                              model.KcdbQuantitySchema()
+                              self._schemas["quantity"]
                               )
         self._dumpKcdbCmcData('cmc',
                               model.KcdbCmc,
-                              model.KcdbCmcSchema()
+                              self._schemas["cmc"]
                               )
         self._dumpKcdbRefData('serviceclass',
                               model.KcdbServiceClass,
-                              model.KcdbServiceClassSchema())
+                              self._schemas["serviceclass"])
         self._dumpKcdbRefData('instrument',
                               model.KcdbInstrument,
-                              model.KcdbInstrumentSchema())
+                              self._schemas["instrument"])
         self._dumpKcdbRefData('instrumentmethod',
                               model.KcdbInstrumentMethod,
-                              model.KcdbInstrumentMethodSchema())
+                              self._schemas["instrumentmethod"])
 
     def _getKcdbRefDataLocal(self):
         self._transformKcdbRefDataLocal('quantity',
@@ -526,21 +476,6 @@ class KcdbMapper:
             )
             self.Session.add(obj)
 
-    def _load_quantity(self, _data):
-        quantity = (
-                    self.Session.query(model.KcdbQuantity)
-                    .filter(model.KcdbQuantity.name == _data)
-                    .first()
-                    )
-        if not quantity:
-            payload = {
-                "name": _data,
-            }
-            quantity = self._schemas["quantity"].load(
-                payload, session=self.Session
-            )
-            self.Session.add(quantity)
-
     def _transformKcdbServiceClassLocal(self):
         with open(f'{self._kcdb_path}/kcdb_serviceclass.json') as f:
             objs = json.load(f)
@@ -590,11 +525,9 @@ class KcdbMapper:
 
     def loadQuantities(self):
         if self._use_api is False:
-            self._getKcdbRefDataLocal('quantity',
-                                      model.KcdbQuantity,
-                                      model.KcdbQuantitySchema())
+            self._transformKcdbRefDataLocal('quantity', model.KcdbQuantity, self._schemas["quantity"])
         else:
-            self.getRefDataQuantities()
+            self._getRefDataQuantities()
     
     def loadServices(self):
         if self._use_api is False:
