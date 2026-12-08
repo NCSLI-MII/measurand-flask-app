@@ -12,7 +12,7 @@ Each item below is one GitHub issue and one branch (`<issue#>-<slug>`). Merge th
 
 - **Seed data** is pinned by release tag of `NCSLI-MII/m-layer` and `NCSLI-MII/measurand-taxonomy`. The pins live in `resources.lock.json` (repo, tag, URL, and sha256 of file contents rather than tarball bytes), and every collection listed in m-layer's `source/json/manifest.json` is checked as well. JSON (`source/json`) is used for deployment. The SQL dump (`source/sqldump/m_layer.dmp`, taken from the same pinned tarball) is used for comparison and testing.
 - **Seeding script:** `dbinit.py` is the only one, with subcommands `json`, `sql-dump` and `compare`. The legacy scripts are removed.
-- **KCDB** is deferred. It becomes an opt-in `dbinit.py --kcdb` step that loads the committed `resources/kcdb` data. The pages must not fail when KCDB is empty.
+- **KCDB** CMCs are seeded by `dbinit.py --kcdb` from the committed `resources/kcdb` data (the 2024 workshop demo file, revived from the `kcdb_2024` branch), and `init.sh` enables it, so production serves them. (Originally planned as opt-in and off in production; changed in PR 5.) The pages must not fail when KCDB is empty.
 - **Cordra PATCH** (`/api/represented_quantity/<a>/<s>/cordra/`) is registered only when `ENABLE_API_WRITES` is set. It is off in production.
 - **Re-seeding** is always a complete rebuild, never an in-place update. `init.sh` runs on every start and re-seeds automatically when the database stamp (data pins, schema, seeder code, `MIIFLASK_SEED_TOKEN`) changes. The swap is atomic and keeps `.prev`. See `docs/deployment.md`.
 
@@ -109,12 +109,22 @@ Each item below is one GitHub issue and one branch (`<issue#>-<slug>`). Merge th
 
 **Done when:** under the production config the PATCH route returns 404. Under the test config it returns 200, then 409 for a duplicate.
 
-## 5. KCDB opt-in
+## 5. KCDB CMCs
 
-- `dbinit.py --kcdb` runs `KcdbMapper.loadServices()` from the local files, after the taxonomy step.
-- Fix or remove the broken `kcdb_mapper.py` paths, and remove the empty `miiflask/flask/kcdb/` package.
+- `dbinit.py json|sql-dump --kcdb` runs `KcdbMapper.loadServices()` from the committed `resources/kcdb` files, after the taxonomy step. The default CMC file is the 2024 workshop demo (`kcdb_cmc_physics_em_taxons_workshop_2024_demo.json`), revived from the `kcdb_2024` branch: 15,820 CMCs, 191 tagged with taxa. `init.sh` passes `--kcdb`, so production serves the CMCs.
+- CMCs link to taxa by name. Names that match no taxon are reported (`unmatched_measurands`), not fatal. Two names are missing from the taxonomy release: `Source.Voltage.AC` (98 CMCs) and `Measure.Voltage.AC.Sinewave` (1), requested in measurand-taxonomy #277 and #278. Once they are released, bumping the taxonomy pin links them without code changes.
+- The re-seed stamp gains a `kcdb` line (hash of `resources/kcdb/*.json`), and `kcdbcmc` must be non-empty for a seed to be accepted.
+- Performance:
+  - local CMC loading: 94 s down to 31 s (identity-map lookups), same data;
+  - CMC list pages: 4.4 s down to 0.5 s (eager-loaded measurands);
+  - `/kcdbcmcs/export/json`: 27 s down to 4 s (eager loading), under the 30 s worker timeout.
+- Fix the broken `kcdb_mapper.py` paths (`loadQuantities`, `dumpKcdbRefData`; remove the unused `_load_quantity`); log instead of print. Remove the empty `miiflask/flask/kcdb/` package.
+- Measurand pages list their linked CMCs.
+- The old `resources/m-layer` and `resources/measurand-taxonomy` snapshots are excluded from the Docker image.
 
-**Done when:** after seeding with `--kcdb`, `/kcdbcmcs/` lists rows and `/kcdbcmcs/export/json` returns valid JSON.
+**Done when:** after seeding, `/kcdbcmcs/` lists rows, `/kcdbcmcs/export/json` returns valid JSON and measurand pages show their CMCs (`tests/test_kcdb.py`). The full crawl and the Docker smoke test run against the seed with KCDB.
+
+**After v0.13.0:** build current CMC data from the KCDB API (the mapper's API mode) while keeping the links to measurand taxa.
 
 ## Release
 

@@ -46,7 +46,8 @@ resource path reads its `paths` entry (`fetch_resources.py path NAME KEY`, `miif
 when `miiflask.db.pin` differs from the expected stamp (data pins + ORM DDL hash + seeder code hash +
 `MIIFLASK_SEED_TOKEN`; see `scripts/seed_stamp.py`). It builds `miiflask.db.new.<pid>`, verifies it, and swaps
 it in, keeping `.prev`. Consequences: any change under `miiflask/flask/models/` that alters DDL, or any edit to
-`dbinit.py` / `miiflask/mappers/` (except `compare.py`), triggers a production re-seed on deploy. If seeding
+`dbinit.py` / `miiflask/mappers/` (except `compare.py`) or `resources/kcdb/*.json`, triggers a production re-seed on
+deploy. If seeding
 files move or are renamed, update `SEEDER_PATHS` / `SEEDER_EXCLUDE` in `scripts/seed_stamp.py`.
 
 `requirements.txt` is generated from `uv.lock` (for a legacy Ansible deployment); CI fails if it drifts. After
@@ -95,6 +96,10 @@ parameters from `fixtures.IDS` (a new route needs its parameter added there) and
   `sql-dump` | `compare`. It creates the whole schema once (mappers run with `drop_create=False`), imports M-Layer,
   checks JSON row counts against m-layer's `manifest.json`, then loads the taxonomy. Exits 1 on failure (`SeedError`).
   Default source paths come from `miiflask/seed_resources.py` (reads `resources.lock.json`).
+  `--kcdb` (passed by `init.sh`, so production has the CMCs) then runs `KcdbMapper.loadServices()` on the committed
+  `resources/kcdb` files (default CMC file: the 2024 workshop demo), linking CMCs to taxa by name and reporting
+  unmatched names (`mapper.unmatched_measurands`). Those files are outside the lock; `seed_stamp.py` adds a `kcdb`
+  stamp line hashing them.
 - **Cordra serialization** (`miiflask/flask/serializers/cordra.py`): pure functions (no Flask or DB) that turn
   QuantityObject/transform data into Cordra RepresentedQuantity JSON-LD. They are tested in isolation by
   `test_quantity_object_serialization.py` and against a JSON-imported DB by

@@ -25,6 +25,7 @@ measurand-taxonomy v0.3.0-beta <sha256 of MeasurandTaxonomyCatalog.xml>     (fro
 m-layer v1.1.0 <sha256 of manifest.json> <sha256 of m_layer.dmp>
 schema <sha256 of the ORM table DDL>
 seeder <sha256 of dbinit.py and miiflask/mappers/ (except compare.py)>
+kcdb <sha256 of the committed resources/kcdb/*.json files>
 token <value of MIIFLASK_SEED_TOKEN, may be empty>
 ```
 
@@ -43,6 +44,8 @@ If seeding fails:
 - When a database already exists, it is kept and served, and the stamp is left unchanged. The error goes to the log, and a stamp mismatch is retried on the next start.
 - When no database exists yet, `init.sh` exits non-zero and the container does not start.
 
+A seed loads M-Layer, the measurand taxonomy and the KCDB CMCs (`dbinit.py json --kcdb`); it takes under a minute locally (the KCDB step about 30 s) and longer on network storage.
+
 In the container image, the pinned resources are fetched and verified at build time. A start, including a re-seed, therefore needs no network access, and an image tag always carries the same data.
 
 ## Deployment scenarios
@@ -53,6 +56,7 @@ In the container image, the pinned resources are fetched and verified at build t
 | 2 | New data: a new taxonomy or m-layer tag | `resources.lock.json`, so a new image | **Yes, automatic** (data line changes) | Bump the pins (below), release, deploy |
 | 3 | Data model change: tables or columns | `miiflask/flask/models/`, so a new image | **Yes, automatic** (`schema` line changes) | Deploy the new tag |
 | 4 | Seeder or importer change that alters the data but not the tables | `dbinit.py`, `miiflask/mappers/` | **Yes, automatic** (`seeder` line changes) | Deploy the new tag |
+| 4b | New KCDB data: a changed file in `resources/kcdb` (committed, not in the lock file) | New image | **Yes, automatic** (`kcdb` line changes) | Commit the file, release, deploy |
 | 5 | Roll back to an earlier image | Older pins, schema and seeder | **Yes, automatic** if they differ | Redeploy the earlier tag |
 | 6 | Re-seed with nothing changed (suspected corruption, or a test environment edited through `/admin`) | Nothing | Only on request | Change `MIIFLASK_SEED_TOKEN`, or delete the database (see Azure below) |
 | 7 | First deploy, a new environment, or an empty volume | No database | Yes | Deploy; the first start seeds |
