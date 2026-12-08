@@ -67,13 +67,13 @@ parameters from `fixtures.IDS` (a new route needs its parameter added there) and
 
 ## Architecture
 
-- **App setup** (`miiflask/flask/app.py`): config is chosen by the `FLASK_CONFIG` env var
-  (`production` (default) | `development` | `test`; see `config.py`). Importing `miiflask.flask.app` creates the
-  module-level `app` immediately, so `FLASK_CONFIG` must be set *before* the import (tests do
-  `os.environ["FLASK_CONFIG"] = "test"` at the top). `create_app(config)` takes the DB URI from the config object
-  passed in, but `app.config` comes from `FLASK_CONFIG`. Production DB is `$APP_DATA_DIR/miiflask.db`; test is
-  in-memory SQLite. Flask-Admin (`/admin`) is only registered when `ENABLE_ADMIN` is set, and it is off in production.
-  `wsgi.py` exposes `application`.
+- **App setup** (`miiflask/flask/app.py`): `create_app(config=None)` takes a config class/object, a name
+  (`production` | `development` | `test`), or `None` for `$FLASK_CONFIG` (default `production`); `CONFIG_MAP` is in
+  `config.py`. That config is the single source for `app.config`, including the DB URI. Nothing is built at import
+  time; `wsgi.py` does `application = create_app()`. Production DB is `$APP_DATA_DIR/miiflask.db`; test is in-memory.
+  Flask-Admin (`/admin`) is registered only with `ENABLE_ADMIN` and the `api_writes` blueprint (PATCH
+  `.../cordra/`, 409 on a duplicate `cordra_id`) only with `ENABLE_API_WRITES`; both are off in production.
+  `SECRET_KEY` comes from the environment (random per process if unset).
 - **DB layer** (`miiflask/flask/db.py`): plain SQLAlchemy 2.0 declarative `Base` (not Flask-SQLAlchemy). A scoped
   session is stored per app in `app.extensions["miiflask"]`; use `get_session()` inside request handlers. There is
   no module-level session. `create_schema(engine)` runs `create_all` and also works outside Flask (init scripts).

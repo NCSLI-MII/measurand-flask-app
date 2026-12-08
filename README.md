@@ -107,16 +107,25 @@ Then run the application.
 Using Gunicorn
 
 ```bash
-gunicorn -w 1 wsgi
-```
-or, depending on the application entry point:
-
-```bash
-gunicorn -w 1 'miiflask.flask.app:app'
+gunicorn -w 1 wsgi:application
 ```
 
-Then open: `http://127.0.0.1:8000`
-The administration view may be available at: `http://127.0.0.1:8000/admin`
+Then open: `http://127.0.0.1:8000`. The administration view (`/admin`) is only available with `FLASK_CONFIG=development` or `test`.
+
+#### Configuration
+
+`wsgi.py` calls `create_app()`, which takes its whole configuration from one class chosen by `FLASK_CONFIG` (`miiflask/flask/config.py`). Code and tests can pass a name or a config class instead: `create_app("test")`, `create_app(TestingConfig)`.
+
+| Setting | production (default) | development | test |
+|---|---|---|---|
+| Database | `$APP_DATA_DIR/miiflask.db` | `/tmp/miiflask/miiflask.db` | in memory |
+| Admin (`/admin`) | off | on | on |
+| API writes (`ENABLE_API_WRITES`: `PATCH /api/represented_quantity/<aspect>/<scale>/cordra/`) | off (404) | on | on |
+
+Environment variables:
+- `FLASK_CONFIG`: `production` | `development` | `test`.
+- `APP_DATA_DIR`: directory holding `miiflask.db` (production).
+- `SECRET_KEY`: signs the session cookie (flash messages, form CSRF tokens). If unset, a random key is generated at each start, which only means sessions do not survive a restart.
 
 ### Seeding with dbinit.py
 
@@ -226,6 +235,17 @@ Developing the application now relies on uv to improve depenency requirements.
 The commands related to the application can executed using `uv run python ...`
 
 ### Testing
+The suite needs the pinned seed resources (`sh init.sh --fetch-only`); tests that need them skip locally when they are missing and fail in CI.
+
+| Tests | Covers |
+|---|---|
+| `test_routes_main`, `test_routes_api`, `test_admin` | every page and endpoint on a small dataset (`tests/fixtures.py`); under a second |
+| `test_crawl` | every route, then every link, must return 200: on the small dataset and on the full seeded database |
+| `test_dbinit` | seeding (`dbinit.py json`/`sql-dump`/`compare`) |
+| `test_app` | app factory, config selection, API writes off in production |
+
+When you add a route, add its URL parameters to `IDS` in `tests/fixtures.py`, or `test_crawl` fails.
+
 ```bash
 uv run python -m unittest discover
 mkdir /tmp/mlayer
@@ -288,6 +308,30 @@ uv run pre-commit run --all-files
 git commit -m "chore(deps): migrate to uv + refactor for testability ..."
 git push -u origin feature/uv-migration
 ```
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and on pushes to `main`. Its jobs run in parallel:
+
+| Job | What it checks |
+|---|---|
+| Lint and lock checks | `requirements.txt` matches `uv.lock`; `ruff` error-class rules (undefined names, syntax errors); `pip-audit` (reported, not yet blocking) |
+| Tests (uv), Tests (pip) | the full test suite, installed from `uv.lock` and from `requirements.txt` |
+| Docker compose smoke test | the image builds, the container seeds and becomes healthy, and the main pages, a 404 and the disabled `/admin/` respond as expected |
+
+Run the lint locally with `uv run ruff check --isolated --select E9,F63,F7,F82,F811 .`.
+
+`.github/workflows/publish-docker.yml` builds and publishes the image to GHCR on `release/*` branches and `v*` tags (see below). It does not run in pull requests.
+
+### Dependabot pull requests
+
+`.github/dependabot.yml` has GitHub check weekly for new versions of the actions used in the workflows. When there are any, Dependabot opens one pull request (branch `dependabot/github_actions/...`) that bumps them. This is separate from CI, but CI runs on that pull request like any other.
+
+- **To accept:** review the version changes and merge. Dependabot deletes its branch after the merge.
+- **To decline:** close the pull request. Dependabot deletes the branch and does not propose those versions again. Comment `@dependabot ignore this major version` (or `minor`, or `dependency`) for finer control; `@dependabot rebase` refreshes a stale pull request.
+- **Caveat:** CI on the pull request exercises `ci.yml` only. Changes to `publish-docker.yml` are first used at the next release branch or tag; watch that run.
+
+Python dependencies are not covered by Dependabot. Update them with `uv lock --upgrade` (see Updating above).
 
 ## Creating a release
 Use the following process to create a new application release.

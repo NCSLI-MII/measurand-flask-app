@@ -102,6 +102,11 @@ Each item below is one GitHub issue and one branch (`<issue#>-<slug>`). Merge th
 - Gate the PATCH route on `ENABLE_API_WRITES`. A duplicate `cordra_id` returns 409.
 - Fix FK type annotations that say `Mapped[int]` but point at string primary keys, such as `QuantityObject.aspect_id` and `scale_id`.
 
+- Read `SECRET_KEY` from the environment instead of the hardcoded `"secret"`; remove the unused `DemoConfig`.
+- Document the configuration, CI jobs and Dependabot pull requests in the README.
+
+- Out of scope: allowing writes in production. That needs authentication and is a separate, larger change after v0.13.0.
+
 **Done when:** under the production config the PATCH route returns 404. Under the test config it returns 200, then 409 for a duplicate.
 
 ## 5. KCDB opt-in
