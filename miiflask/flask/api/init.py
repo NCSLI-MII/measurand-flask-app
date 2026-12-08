@@ -11,5 +11,7 @@
 from flask import Blueprint
 
 bp = Blueprint("api", __name__)
+# Write endpoints; create_app registers this only when ENABLE_API_WRITES is set.
+writes_bp = Blueprint("api_writes", __name__)
 
-from miiflask.flask.api import routes
+from miiflask.flask.api import routes, writes  # noqa: E402,F401

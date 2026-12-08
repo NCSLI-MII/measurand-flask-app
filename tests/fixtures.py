@@ -11,17 +11,14 @@ a unit, and a conversion whose destination has no QuantityObject.
 """
 
 import logging
-import os
 
-os.environ.setdefault("FLASK_CONFIG", "test")
+import jinja2
 
-import jinja2  # noqa: E402
-
-from miiflask.flask.app import create_app  # noqa: E402
-from miiflask.flask.config import TestingConfig  # noqa: E402
-from miiflask.flask.db import get_session  # noqa: E402
-from miiflask.flask.models.kcdb import KcdbArea, KcdbCmc  # noqa: E402
-from miiflask.flask.models.mlayer import (  # noqa: E402
+from miiflask.flask.app import create_app
+from miiflask.flask.config import TestingConfig
+from miiflask.flask.db import get_session
+from miiflask.flask.models.kcdb import KcdbArea, KcdbCmc
+from miiflask.flask.models.mlayer import (
     Aspect,
     ConversionCast,
     Dimension,
@@ -31,7 +28,7 @@ from miiflask.flask.models.mlayer import (  # noqa: E402
     Transform,
     Unit,
 )
-from miiflask.flask.models.taxonomy import Discipline, ExternalReference, MeasurandTaxon, Parameter  # noqa: E402
+from miiflask.flask.models.taxonomy import Discipline, ExternalReference, MeasurandTaxon, Parameter
 
 
 def make_app(database_uri: str | None = None):

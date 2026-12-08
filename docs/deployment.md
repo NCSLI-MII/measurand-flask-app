@@ -93,6 +93,7 @@ The app runs the GHCR image. `APP_DATA_DIR` is set as an app setting.
 | `WEBSITES_PORT` | `8000` | gunicorn listens on 8000 |
 | `WEBSITES_CONTAINER_START_TIME_LIMIT` | e.g. `600` | Seeding runs before gunicorn starts listening; the default limit (230 s) may be too short for a seed on network storage |
 | `MIIFLASK_SEED_TOKEN` | optional, any string | Change its value to force a single re-seed (scenario 6) |
+| `SECRET_KEY` | optional, a long random string | Signs session cookies (flash messages, form CSRF tokens). Without it a random key is generated per start, so sessions reset on restart |
 
 Azure App Service ignores the image's Docker `HEALTHCHECK`. Its own warm-up check waits for port 8000, which opens only after `init.sh` finishes.
 

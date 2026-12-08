@@ -105,7 +105,7 @@ class Parameter(Base):
     __tablename__ = "parameter"
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     
-    measurandtaxon_id: Mapped[Optional[int]] = mapped_column(ForeignKey("measurandtaxon.id"))
+    measurandtaxon_id: Mapped[Optional[str]] = mapped_column(ForeignKey("measurandtaxon.id"))
     measurandtaxon: Mapped['MeasurandTaxon'] = relationship(back_populates="parameters")
     
     name: Mapped[str] = mapped_column(String(50))
@@ -129,7 +129,7 @@ class ExternalReference(Base):
     category_value = mapped_column(String(50))
     reference_name = mapped_column(String(50))
     reference_url = mapped_column(String(100))
-    measurandtaxon_id: Mapped[Optional[int]] = mapped_column(ForeignKey("measurandtaxon.id"))
+    measurandtaxon_id: Mapped[Optional[str]] = mapped_column(ForeignKey("measurandtaxon.id"))
     measurandtaxon: Mapped['MeasurandTaxon'] = relationship(back_populates="external_references")
 
 

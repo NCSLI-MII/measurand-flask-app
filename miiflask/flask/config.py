@@ -7,11 +7,11 @@
 # Distributed under terms of the Copyright © 2022 National Research Council Canada. license.
 
 """
-
+Configuration classes, selected by name through CONFIG_MAP (see
+miiflask.flask.app.create_app and $FLASK_CONFIG).
 """
 import os
-
-
+import secrets
 
 
 class Config:
@@ -21,32 +21,41 @@ class Config:
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     FLASK_ADMIN_SWATCH = "cerulean"
-    SECRET_KEY = "secret"
+    # Signs the session cookie (flash messages, CSRF tokens). Set SECRET_KEY in
+    # the environment for stable sessions across restarts; otherwise a random
+    # key is generated per process.
+    SECRET_KEY = os.getenv("SECRET_KEY") or secrets.token_hex(32)
     VERSION = "0.12.1"
     ENABLE_ADMIN = True
+    # Registers the api_writes blueprint (PATCH .../cordra/).
+    ENABLE_API_WRITES = False
 
 
 class TestingConfig(Config):
     TESTING = True
     LOG_LEVEL = "DEBUG"
-    # SQLALCHEMY_DATABASE_URI = "sqlite:////tmp/miiflask/miiflask.db"
+    ENABLE_API_WRITES = True
 
 
 class DevelopmentConfig(Config):
     DEBUG = True
     LOG_LEVEL = "DEBUG"
     SQLALCHEMY_DATABASE_URI = "sqlite:////tmp/miiflask/miiflask.db"
+    ENABLE_API_WRITES = True
 
-
-class DemoConfig(Config):
-    PRODUCTION = True
-    SQLALCHEMY_DATABASE_URI = "sqlite:////tmp/miiflask/miiflask_workshop_2024_demo.db"
 
 class ProductionConfig(Config):
     PRODUCTION = True
     LOG_LEVEL = "INFO"
     APP_DATA_DIR = os.getenv("APP_DATA_DIR", "/var/lib/miiflask")
-    DB_PATH = os.path.join(APP_DATA_DIR, "miiflask.db") 
+    DB_PATH = os.path.join(APP_DATA_DIR, "miiflask.db")
     SQLALCHEMY_DATABASE_URI = "sqlite:///" + DB_PATH
     ENABLE_ADMIN = False
+    ENABLE_API_WRITES = False
 
+
+CONFIG_MAP = {
+    "production": ProductionConfig,
+    "development": DevelopmentConfig,
+    "test": TestingConfig,
+}
