@@ -142,47 +142,6 @@ def api_represented_quantity_cordra_content(aspect_id, scale_id):
     return jsonify(cordra_content)
 
 
-@bp.route(
-    "/api/represented_quantity/<string:aspect_id>/<string:scale_id>/cordra/",
-    methods=["PATCH"]
-)
-def api_update_represented_quantity_cordra_id(aspect_id, scale_id):
-    """
-    Update the Cordra identifier for a represented quantity.
-
-    Expected request body:
-      {
-        "cordra_id": "..."
-      }
-    """
-    session = get_session()
-
-    payload = request.get_json(silent=True) or {}
-    cordra_id = payload.get("cordra_id")
-
-    if not cordra_id:
-        return jsonify({
-            "error": "Missing required field: cordra_id"
-        }), 400
-
-    qo = session.get(
-        QuantityObject,
-        {
-            "scale_id": scale_id,
-            "aspect_id": aspect_id,
-        }
-    )
-
-    if qo is None:
-        abort(404)
-
-    qo.cordra_id = cordra_id
-    session.add(qo)
-    session.commit()
-
-    return jsonify(quantityobject_schema.dump(qo))
-
-
 @bp.route("/api/aspect/<string:aspect_id>/")
 def api_aspect(aspect_id):
     return obj_serialize_json(Aspect, aspect_schema, aspect_id) 
