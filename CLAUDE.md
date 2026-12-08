@@ -107,9 +107,8 @@ parameters from `fixtures.IDS` (a new route needs its parameter added there) and
 
 ## Conventions
 
-- Work in progress toward v0.13.0 (seeding, pinning, endpoint tests) is tracked in `docs/roadmap-v0.13.md`;
-  branches follow `<issue#>-<slug>`.
-
-- The app version is `VERSION` in `miiflask/flask/config.py` (bumped by "Bump version" PRs), not
-  `pyproject.toml`'s `version`.
+- The v0.13.0 work (pinning, seeding, endpoint tests, config, KCDB) and the planned follow-ups are in
+  `docs/roadmap-v0.13.md`; branches follow `<issue#>-<slug>`.
+- The app version is `VERSION` in `miiflask/flask/config.py`; keep `pyproject.toml`'s `version` equal to it
+  (then `uv lock`). Releases follow the README's "Creating a release".
 - Docker images are published to GHCR on `release/*` branches and `v*` tags (`publish-docker.yml`).

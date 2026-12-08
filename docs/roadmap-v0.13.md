@@ -131,3 +131,15 @@ Each item below is one GitHub issue and one branch (`<issue#>-<slug>`). Merge th
 - Bump `VERSION` in `miiflask/flask/config.py` and make `pyproject.toml` match it.
 - Update `README.md` and `CLAUDE.md`.
 - Tag `v0.13.0`, which triggers the GHCR publish.
+
+## After v0.13.0
+
+Notes for the next developments; not yet scheduled as issues.
+
+- **Internal production mode with admin.** A reliable production-grade configuration with the admin interface on, for internal deployment. Likely a config in `CONFIG_MAP` (production settings plus `ENABLE_ADMIN`) selected by setting `FLASK_CONFIG` in the service definition (systemd unit, Ansible, compose). The public Azure deployment keeps admin off.
+- **Built-in editors on the Azure deployment.** Admin was enabled partly because it gave editing for free. Instead, extend built-in editors (like the measurand editor) to create new entities without writing to the database: the output is used only for submissions on GitHub (for example taxon requests to measurand-taxonomy). Production stays read-only.
+- **KCDB from the API.** Build current CMC data from the KCDB API (the mapper's API mode) while keeping the links to measurand taxa.
+- **Taxonomy pin bump.** When measurand-taxonomy #277 (`Source.Voltage.AC`) and #278 (`Measure.Voltage.AC.Sinewave`) are released, bump the pin (`scripts/fetch_resources.py --update`) and update the linked-CMC counts in `tests/test_kcdb.py`.
+- **Writes in production.** Any production write path (the Cordra PATCH, editors that save) needs authentication first.
+- **Upstream:** the measurand-taxonomy issue templates reference labels that do not exist (`feature`, `taxon`, `property`).
+- **Known seeding gap:** the JSON importer ignores `aspectscales.json`, so aspect-scale pairs without conversions get no QuantityObject (`tests/test_dbinit.py`).

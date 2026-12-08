@@ -341,70 +341,60 @@ Run the lint locally with `uv run ruff check --isolated --select E9,F63,F7,F82,F
 Python dependencies are not covered by Dependabot. Update them with `uv lock --upgrade` (see Updating above).
 
 ## Creating a release
-Use the following process to create a new application release.
+Use the following process to create a new application release (example: 0.13.0).
 
 1. Ensure all development branches are merged into main.
 2. Create a release branch from main.
 
-Example:
-
 ```bash
 git checkout main
 git pull
-git checkout -b release/0.4.0-beta
+git checkout -b release/0.13.0
 ```
 
-3. Update the application version in:
-
-`miiflask/flask/config.py`
-
-4. Check `main` contains the updated data sources specified in `init.sh.`
-
-The release also updates deployed data sources, the updated the data versions should already have been merged from a development branch.
-
-`resources.lock.json` (see "Updating data sources for deployment").
-
-5. Run a clean local initialization.
+3. Set the version in `miiflask/flask/config.py` (`VERSION`) and the same value in `pyproject.toml`, then refresh the lock file:
 
 ```sh
-sh init.sh ./instance-data --force
+uv lock
 ```
 
-6. Run the application locally.
+4. Check that `resources.lock.json` pins the data versions to deploy. Pin bumps are merged from a development branch beforehand (see "Updating data sources for deployment").
+
+5. Run the tests.
+
+```sh
+FLASK_CONFIG=test uv run python -m unittest discover
+```
+
+6. Run a clean local initialization into a scratch directory.
+
+```sh
+uv run sh init.sh /tmp/mii-v0.13.0 --force
+```
+
+7. Run the application locally with the production config and smoke test it.
 
 ```bash
-export APP_DATA_DIR="$PWD/instance-data"
-gunicorn -w 1 wsgi
+APP_DATA_DIR=/tmp/mii-v0.13.0 FLASK_CONFIG=production uv run gunicorn -w 1 wsgi:application
 ```
-
-7. Perform smoke testing.
 
 8. Commit the release changes.
 
 ```sh
-git add miiflask/flask/config.py resources.lock.json README.md
-git commit -m "Prepare release 0.4.0-beta"
+git add miiflask/flask/config.py pyproject.toml uv.lock README.md
+git commit -m "Prepare release 0.13.0"
 ```
 
-9. Merge the release branch into main.
+9. Push the release branch and merge it into main through a pull request (CI runs on it). Pushing a `release/*` branch also publishes a Docker image.
+
+10. Tag the merged commit on main and push the tag. The `v*` tag triggers the Docker build and publish workflow.
 
 ```sh
 git checkout main
-git merge release/0.4.0-beta
+git pull
+git tag v0.13.0
+git push origin v0.13.0
 ```
-
-10. Tag the release.
-
-Example:
-
-git tag v0.4.0-beta
-Push main and the release tag.
-
-Copy sh
-git push origin main
-git push origin v0.4.0-beta
-
-On push, the release branch and tag should trigger the Docker build and publish workflow.
 
 11. Deploy to Azure and locally.
 
