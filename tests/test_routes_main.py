@@ -72,6 +72,12 @@ class MainRoutesTest(unittest.TestCase):
             with self.subTest(url=url):
                 self.assertIn(expected, self.text(url))
 
+    def test_measurand_page_lists_kcdb_cmcs(self):
+        page = self.text("/measurand/MeasureMass/")
+        self.assertIn("KCDB CMCs (1)", page)
+        self.assertIn("SIM-M-CA-0001", page)
+        self.assertIn("KCDB CMCs (0)", self.text(f"/measurand/{TAXON_WITHOUT_ASPECT}/"))
+
     def test_unit_sources(self):
         self.assertIn('<a href="https://si-digital-framework.org/SI/units/kilogram">', self.text("/unit/UN1/"))
 

@@ -135,10 +135,13 @@ jobs:
           set -e
           base=http://127.0.0.1:8000
           for path in / /mlayer/quantities/ /mlayer/aspects/ /mlayer/scales/ /taxonomy/ \
-                      /aspect/AS2 /scale/SC1/ /quantity-object/AS2/SC1 /api/aspects/ /robots.txt; do
+                      /aspect/AS2 /scale/SC1/ /quantity-object/AS2/SC1 /api/aspects/ /robots.txt \
+                      /kcdbcmcs/ /kcdbcmcs/em/ /measurand/MeasureVoltageAC/; do
             curl --fail --silent --show-error --output /dev/null "$base$path"
             echo "200 $path"
           done
+          # KCDB CMCs are seeded and linked to taxa
+          curl --fail --silent "$base/measurand/MeasureVoltageAC/" | grep -q "KCDB CMCs (85)" && echo "KCDB CMC links present"
           status=$(curl --silent --output /dev/null --write-out '%{http_code}' "$base/no-such-page")
           test "$status" = 404 && echo "404 /no-such-page"
           status=$(curl --silent --output /dev/null --write-out '%{http_code}' "$base/admin/")
