@@ -4,12 +4,14 @@
 """
 Helpers for init.sh's re-seed decision (see docs/deployment.md).
 
-  seed_stamp.py fingerprint      print "schema <sha256>" and "seeder <sha256>"
+  seed_stamp.py fingerprint      print "schema", "seeder" and "kcdb" sha256 lines
   seed_stamp.py verify-db PATH   exit non-zero unless PATH looks like a usable seed
 
 The schema fingerprint hashes the SQLite DDL of every ORM table, so any model
 change that alters tables triggers a re-seed. The seeder fingerprint hashes the
 seeding code, so importer fixes that change data (but not tables) also re-seed.
+The kcdb fingerprint hashes the committed KCDB files (resources/kcdb), which are
+not in resources.lock.json, so a new CMC file also re-seeds.
 Both run from the repository root (init.sh cd's there).
 """
 
@@ -28,8 +30,12 @@ SEEDER_PATHS = ["dbinit.py", "miiflask/mappers"]
 # trigger a production re-seed).
 SEEDER_EXCLUDE = {"miiflask/mappers/compare.py"}
 
+# Committed seed data outside resources.lock.json (loaded by dbinit.py --kcdb).
+KCDB_DIR = "resources/kcdb"
+
 # Tables that must be non-empty after a successful seed.
-REQUIRED_TABLES = ["aspect", "scale", "unit", "conversion_cast", "quantityobject_table", "measurandtaxon"]
+REQUIRED_TABLES = ["aspect", "scale", "unit", "conversion_cast", "quantityobject_table", "measurandtaxon",
+                   "kcdbcmc"]
 
 
 def schema_fingerprint() -> str:
@@ -57,6 +63,13 @@ def seeder_fingerprint() -> str:
     return h.hexdigest()
 
 
+def kcdb_fingerprint() -> str:
+    h = hashlib.sha256()
+    for f in sorted((REPO_ROOT / KCDB_DIR).glob("*.json")):
+        h.update(f.name.encode() + b"\0" + f.read_bytes() + b"\0")
+    return h.hexdigest()
+
+
 def verify_db(path: str) -> int:
     try:
         con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
@@ -75,6 +88,7 @@ def main(argv: list[str]) -> int:
     if argv[:1] == ["fingerprint"]:
         print(f"schema {schema_fingerprint()}")
         print(f"seeder {seeder_fingerprint()}")
+        print(f"kcdb {kcdb_fingerprint()}")
         return 0
     if argv[:1] == ["verify-db"] and len(argv) == 2:
         return verify_db(argv[1])

@@ -15,7 +15,7 @@
 #
 # A re-seed is needed when DATA_DIR/miiflask.db is missing or its stamp
 # (DATA_DIR/miiflask.db.pin) differs from what this release expects: the
-# resource pins, the ORM schema, the seeding code, and the optional
+# resource pins, the committed KCDB files, the ORM schema, the seeding code, and the optional
 # MIIFLASK_SEED_TOKEN environment variable (change its value to force one
 # re-seed where no shell is available, e.g. an Azure App Service setting).
 # The new database is built beside the old one and swapped in only after it
@@ -108,7 +108,8 @@ seed() {
         --sqlite "$NEW" \
         --drop-create \
         --taxonomy-xml "$TAXONOMY_XML" \
-        --skip-taxonomy-roundtrip &&
+        --skip-taxonomy-roundtrip \
+        --kcdb &&
     $PYTHON scripts/seed_stamp.py verify-db "$NEW"
 }
 

@@ -11,6 +11,10 @@ venv
 .pre-commit-config.yaml
 tests/
 resources/repo/
+# Old committed snapshots; the app seeds from resources/repo (fetched in the
+# build) and resources/kcdb.
+resources/m-layer/
+resources/measurand-taxonomy/
 instance-data/
 data/
 *.db
