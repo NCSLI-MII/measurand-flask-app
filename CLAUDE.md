@@ -94,8 +94,8 @@ parameters from `fixtures.IDS` (a new route needs its parameter added there) and
 - **Importers** (`miiflask/mappers/`): `mlayer_json_mapper.py` (used for deployment) and `mlayer_sql_dump_mapper.py`
   (for testing and comparing against the SQL dump) both take an `*ImportConfig` dataclass plus the `mlayer` models
   module and write straight to a SQLite path. Shared code (model registry, engine/pragmas, coercers, the AS1/SC1018
-  source filter) lives in `common.py`. `taxonomy_mapper_v2.TaxonomyMapper` parses the taxonomy XML into a Session
-  (`extractTaxonomy_v2` → `loadTaxonomy` → optional `roundtrip` validation, which raises `ValidationError`).
+  source filter) lives in `common.py`. `taxonomy_mapper.TaxonomyMapper` parses the taxonomy XML into a Session
+  (`extractTaxonomy` → `loadTaxonomy` → optional `roundtrip` validation, which raises `ValidationError`).
   `compare.py` diffs a SQL-dump DB against a JSON DB, filtering known differences.
 - **Seeding** (`dbinit.py`, the only seeding script; `init.sh` calls `dbinit.py json`): subcommands `json` |
   `sql-dump` | `compare`. It creates the whole schema once (mappers run with `drop_create=False`), imports M-Layer,

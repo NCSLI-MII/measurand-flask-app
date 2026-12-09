@@ -7,7 +7,8 @@ longer has fails the test instead of silently rendering blank.
 
 ``seed_minimal()`` covers the shapes the views must handle, including the edge
 cases found in the real data: a taxon without a result aspect, a scale without
-a unit, and a conversion whose destination has no QuantityObject.
+a unit, a conversion whose destination is not an aspect-scale pair
+(RepresentedQuantity), and an aspect without quantities (AS3).
 """
 
 import logging
@@ -20,9 +21,11 @@ from miiflask.flask.db import get_session
 from miiflask.flask.models.kcdb import KcdbArea, KcdbCmc
 from miiflask.flask.models.mlayer import (
     Aspect,
+    AspectQuantity,
     ConversionCast,
     Dimension,
-    QuantityObject,
+    Quantity,
+    RepresentedQuantity,
     Scale,
     System,
     Transform,
@@ -48,6 +51,7 @@ IDS = {
     "scale_id": "SC1",
     "unit_id": "UN1",
     "system_id": "SY1",
+    "quantity_id": "QU87",
     "measurand_id": "MeasureMass",
     "kcdbcmc_id": 1,
 }
@@ -61,29 +65,38 @@ def seed_minimal(app) -> None:
 
         system = System(id="SY1", symbol="SI", ml_name="SI", n=7, basis="m kg s A K mol cd")
         dimension = Dimension(id="DM1", formal_system=system, exponents="[0,1,0,0,0,0,0]")
-        kg = Unit(id="UN1", name="kilogram", symbol="kg", sources="https://si-digital-framework.org/SI/units/kilogram")
+        kg = Unit(id="UN1", name="kilogram", symbol="kg", sources=["https://si-digital-framework.org/SI/units/kilogram"])
         g = Unit(id="UN2", name="gram", symbol="g")
         sc1 = Scale(id="SC1", ml_name="kilogram ratio", scale_type="ratio", unit=kg, system=system,
                     system_dimensions=dimension, is_systematic=True)
         sc2 = Scale(id="SC2", ml_name="gram ratio", scale_type="ratio", unit=g, system=system)
         sc3 = Scale(id=SCALE_WITHOUT_UNIT, ml_name="unitless ordinal", scale_type="ordinal")
-        mass = Aspect(id="AS2", name="mass", symbol="m",
-                      sources="https://si-digital-framework.org/quantities/MASS, ISO 80000-4 <item 4-1>")
+        mass = Aspect(id="AS2", name="mass", symbol="m")
         length = Aspect(id="AS3", name="length", symbol="l")
         fn = Transform(id="FN1", ml_name="scale", py_function="lambda x, a: x * a")
 
-        session.add_all([system, dimension, kg, g, sc1, sc2, sc3, mass, length, fn])
+        # Two quantities on the mass aspect; length has none.
+        qu_mass = Quantity(id="QU87", name="mass", symbol="$m$",
+                           sources=["https://si-digital-framework.org/quantities/MASS", "ISO 80000-4 <item 4-1>"])
+        qu_weight = Quantity(id="QU900", name="conventional mass", alternative_names=["weight"],
+                             alternative_symbols=["$m_c$"])
+
+        session.add_all([system, dimension, kg, g, sc1, sc2, sc3, mass, length, fn, qu_mass, qu_weight])
         session.add_all([
-            QuantityObject(aspect=mass, scale=sc1, quantity_name="mass in kilogram", quantity_symbol="m"),
-            QuantityObject(aspect=mass, scale=sc2, quantity_name="mass in gram", quantity_symbol="m"),
-            QuantityObject(aspect=length, scale=sc3, quantity_name="length (ordinal)"),
+            AspectQuantity(aspect_id="AS2", quantity_id="QU87"),
+            AspectQuantity(aspect_id="AS2", quantity_id="QU900"),
+        ])
+        session.add_all([
+            RepresentedQuantity(aspect=mass, scale=sc1, display_name="mass in kilogram", display_symbol="m"),
+            RepresentedQuantity(aspect=mass, scale=sc2, display_name="mass in gram", display_symbol="m"),
+            RepresentedQuantity(aspect=length, scale=sc3, display_name="length (ordinal)"),
         ])
         session.add_all([
             ConversionCast(is_cast=False, src_aspect_id="AS2", src_scale_id="SC1", dst_aspect_id="AS2",
                            dst_scale_id="SC2", transform_id="FN1", parameters="{'a': '1000'}"),
             ConversionCast(is_cast=True, src_aspect_id="AS2", src_scale_id="SC1", dst_aspect_id="AS3",
                            dst_scale_id=SCALE_WITHOUT_UNIT, transform_id="FN1", parameters="{'a': '1'}"),
-            # Destination (AS3, SC1) has no QuantityObject.
+            # Destination (AS3, SC1) is not an aspect-scale pair.
             ConversionCast(is_cast=False, src_aspect_id="AS2", src_scale_id="SC1", dst_aspect_id="AS3",
                            dst_scale_id="SC1", transform_id="FN1", parameters="{'a': '2'}"),
         ])

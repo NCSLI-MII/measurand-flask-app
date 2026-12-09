@@ -8,23 +8,18 @@ Table "administrative" {
 }
 
 Table "aspect" {
-  "id" varchar(10) [pk, not null]
-  "ml_name" varchar(50)
-  "name" varchar(50) [not null]
-  "symbol" varchar(50)
-  "sources" varchar(200)
+  "id" varchar(100) [pk, not null]
+  "ml_name" varchar(100)
+  "name" varchar(100) [not null]
+  "symbol" varchar(100)
 }
 
-Table "cast" {
-  "src_scale_id" varchar(10) [not null]
-  "dst_scale_id" varchar(10) [not null]
-  "src_aspect_id" varchar(10) [not null]
-  "dst_aspect_id" varchar(10) [not null]
-  "transform_id" varchar(10) [not null]
-  "parameters" text [not null]
+Table "aspect_quantity" {
+  "aspect_id" varchar(100) [not null]
+  "quantity_id" varchar(100) [not null]
 
   indexes {
-    ("src_scale_id", "dst_scale_id", "src_aspect_id", "dst_aspect_id") [pk]
+    ("aspect_id", "quantity_id") [pk]
   }
 }
 
@@ -38,35 +33,22 @@ Table "classifiertag_table" {
   }
 }
 
-Table "conversion" {
-  "src_scale_id" varchar(10) [not null]
-  "dst_scale_id" varchar(10) [not null]
-  "src_aspect_id" varchar(10) [not null]
-  "dst_aspect_id" varchar(10) [not null]
-  "transform_id" varchar(10) [not null]
-  "parameters" text [not null]
-
-  indexes {
-    ("src_scale_id", "dst_scale_id", "src_aspect_id", "dst_aspect_id") [pk]
-  }
-}
-
 Table "conversion_cast" {
   "id" serial [pk]
   "is_cast" bool [not null]
-  "src_scale_id" varchar(10) [not null]
-  "dst_scale_id" varchar(10) [not null]
-  "src_aspect_id" varchar(10) [not null]
-  "dst_aspect_id" varchar(10) [not null]
-  "transform_id" varchar(10) [not null]
+  "src_scale_id" varchar(100) [not null]
+  "dst_scale_id" varchar(100) [not null]
+  "src_aspect_id" varchar(100) [not null]
+  "dst_aspect_id" varchar(100) [not null]
+  "transform_id" varchar(100) [not null]
   "parameters" text
 }
 
 Table "dimension" {
-  "id" varchar(10) [pk, not null]
-  "formal_system_id" varchar(10)
-  "systematic_scale_id" varchar(10)
-  "exponents" varchar(40)
+  "id" varchar(100) [pk, not null]
+  "formal_system_id" varchar(100)
+  "systematic_scale_id" varchar(100)
+  "exponents" varchar(100)
 }
 
 Table "discipline" {
@@ -224,12 +206,12 @@ Table "measurandtaxon" {
   "deprecated" bool [not null]
   "replacement" varchar(50) [not null]
   "quantitykind" varchar(50)
-  "aspect_id" varchar(10)
+  "aspect_id" varchar(100)
   "processtype" varchar(10) [not null]
   "qualifier" varchar(50) [not null]
   "result" varchar(50) [not null]
   "result_quantity" varchar(50)
-  "result_aspect_id" varchar(10)
+  "result_aspect_id" varchar(100)
   "discipline_id" int
 }
 
@@ -245,37 +227,22 @@ Table "parameter" {
   "quantitykind" varchar(50)
   "definition" text
   "optional" bool [not null]
-  "aspect_id" varchar(10)
+  "aspect_id" varchar(100)
 
   indexes {
     ("id") [name: "ix_parameter_id"]
   }
 }
 
-Table "prefix" {
-  "id" varchar(50) [pk, not null]
-  "name" varchar(100) [not null]
+Table "quantity" {
+  "id" varchar(100) [pk, not null]
   "ml_name" varchar(100)
-  "symbol" varchar(50) [not null]
-  "numerator" double [not null]
-  "denominator" double [not null]
-  "sources" varchar(200)
-}
-
-Table "quantityobject_table" {
-  "scale_id" varchar(10) [not null]
-  "aspect_id" varchar(10) [not null]
+  "name" varchar(200) [not null]
+  "symbol" varchar(200)
+  "sources" json
+  "alternative_names" json
+  "alternative_symbols" json
   "cordra_id" varchar(255) [unique]
-  "name" varchar(100)
-  "symbol" varchar(100)
-  "quantity_name" varchar(100)
-  "quantity_symbol" varchar(100)
-  "system_symbol" varchar(100)
-  "sources" varchar(200)
-
-  indexes {
-    ("scale_id", "aspect_id") [pk]
-  }
 }
 
 Table "quantityvalue_table" {
@@ -288,77 +255,75 @@ Table "quantityvalue_table" {
 }
 
 Table "reference" {
-  "id" varchar(50) [pk, not null]
-  "name" varchar(100) [not null]
+  "id" varchar(100) [pk, not null]
   "ml_name" varchar(100)
-  "symbol" varchar(100) [not null]
-  "sources" varchar(200)
+  "name" varchar(100)
+  "symbol" varchar(100)
+  "sources" json
 }
 
-Table "scale" {
-  "id" varchar(10) [pk, not null]
-  "ml_name" varchar(50)
-  "name" varchar(50)
-  "symbol" varchar(50)
-  "scale_type" varchar(20) [not null]
-  "unit_id" varchar(50)
-  "prefix_id" varchar(50)
-  "root_scale_id" varchar(10)
-  "system_dimensions_id" varchar(10)
-  "is_systematic" bool
-  "is_special" bool
-  "system_id" varchar(10)
-  "in_point_reference_id" varchar(50)
-  "bi_point_l_reference_id" varchar(50)
-  "bi_point_u_reference_id" varchar(50)
-  "scale_factor" varchar(100)
-  "is_augmented" bool
-}
-
-Table "scaleaspect_table" {
-  "scale_id" varchar(10) [not null]
-  "aspect_id" varchar(10) [not null]
+Table "represented_quantity" {
+  "aspect_id" varchar(100) [not null]
+  "scale_id" varchar(100) [not null]
+  "name" varchar(100)
+  "symbol" varchar(100)
+  "sources" json
+  "display_name" varchar(200)
+  "display_symbol" varchar(200)
+  "cordra_id" varchar(255) [unique]
 
   indexes {
-    ("scale_id", "aspect_id") [pk]
+    ("aspect_id", "scale_id") [pk]
   }
 }
 
+Table "scale" {
+  "id" varchar(100) [pk, not null]
+  "ml_name" varchar(100)
+  "name" varchar(100)
+  "symbol" varchar(100)
+  "scale_type" varchar(100) [not null]
+  "unit_id" varchar(100)
+  "root_scale_id" varchar(100)
+  "scale_factor" varchar(100)
+  "in_point_reference_id" varchar(100)
+  "bi_point_l_reference_id" varchar(100)
+  "bi_point_h_reference_id" varchar(100)
+  "system_dimensions_id" varchar(100)
+  "is_systematic" bool
+  "is_special" bool
+  "is_augmented" bool
+  "system_id" varchar(100)
+  "sources" json
+}
+
 Table "system" {
-  "id" varchar(10) [pk, not null]
-  "ml_name" varchar(50)
-  "symbol" varchar(10) [not null]
+  "id" varchar(100) [pk, not null]
+  "ml_name" varchar(100)
+  "symbol" varchar(100) [not null]
   "n" int
   "basis" varchar(200)
-  "sources" varchar(200)
+  "sources" json
 }
 
 Table "transform" {
-  "id" varchar(10) [pk, not null]
-  "ml_name" varchar(50)
+  "id" varchar(100) [pk, not null]
+  "ml_name" varchar(100)
   "py_function" text
   "py_names_in_scope" text
   "comments" text
 }
 
 Table "unit" {
-  "id" varchar(50) [pk, not null]
-  "name" varchar(100)
+  "id" varchar(100) [pk, not null]
   "ml_name" varchar(100)
-  "symbol" varchar(50)
-  "sources" varchar(200)
+  "name" varchar(100)
+  "symbol" varchar(100)
+  "sources" json
 }
 
-Ref: "cast"."transform_id" > "transform"."id"
-Ref: "cast"."dst_aspect_id" > "aspect"."id"
-Ref: "cast"."src_aspect_id" > "aspect"."id"
-Ref: "cast"."dst_scale_id" > "scale"."id"
-Ref: "cast"."src_scale_id" > "scale"."id"
-Ref: "conversion"."transform_id" > "transform"."id"
-Ref: "conversion"."dst_aspect_id" > "aspect"."id"
-Ref: "conversion"."src_aspect_id" > "aspect"."id"
-Ref: "conversion"."dst_scale_id" > "scale"."id"
-Ref: "conversion"."src_scale_id" > "scale"."id"
+Ref: "aspect_quantity"."quantity_id" > "quantity"."id"
+Ref: "aspect_quantity"."aspect_id" > "aspect"."id"
 Ref: "conversion_cast"."transform_id" > "transform"."id"
 Ref: "conversion_cast"."dst_aspect_id" > "aspect"."id"
 Ref: "conversion_cast"."src_aspect_id" > "aspect"."id"
@@ -386,15 +351,12 @@ Ref: "measurandtaxon"."aspect_id" > "aspect"."id"
 Ref: "node"."parent_id" > "node"."id"
 Ref: "parameter"."aspect_id" > "aspect"."id"
 Ref: "parameter"."measurandtaxon_id" > "measurandtaxon"."id"
-Ref: "quantityobject_table"."aspect_id" > "aspect"."id"
-Ref: "quantityobject_table"."scale_id" > "scale"."id"
-Ref: "scale"."bi_point_u_reference_id" > "reference"."id"
-Ref: "scale"."bi_point_l_reference_id" > "reference"."id"
-Ref: "scale"."in_point_reference_id" > "reference"."id"
+Ref: "represented_quantity"."scale_id" > "scale"."id"
+Ref: "represented_quantity"."aspect_id" > "aspect"."id"
 Ref: "scale"."system_id" > "system"."id"
 Ref: "scale"."system_dimensions_id" > "dimension"."id"
+Ref: "scale"."bi_point_h_reference_id" > "reference"."id"
+Ref: "scale"."bi_point_l_reference_id" > "reference"."id"
+Ref: "scale"."in_point_reference_id" > "reference"."id"
 Ref: "scale"."root_scale_id" > "scale"."id"
-Ref: "scale"."prefix_id" > "prefix"."id"
 Ref: "scale"."unit_id" > "unit"."id"
-Ref: "scaleaspect_table"."aspect_id" > "aspect"."id"
-Ref: "scaleaspect_table"."scale_id" > "scale"."id"

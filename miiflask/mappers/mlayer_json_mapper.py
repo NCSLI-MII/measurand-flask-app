@@ -9,15 +9,16 @@ Class-based M-Layer JSON importer (the deployment import path).
 
 This importer builds the application database from JSON/API-style M-Layer data.
 
-It is designed for the harmonized model where conversions and casts are stored
-in one ORM table:
+Collections and their tables:
 
-    ConversionCast
-
-JSON input may still contain separate logical collections:
-
+    aspects, quantities, aspectquantities   -> aspect, quantity, aspect_quantity
+    aspectscales                            -> represented_quantity (aspect-scale pairs)
     conversions -> ConversionCast(is_cast=False)
     casts       -> ConversionCast(is_cast=True)
+
+RepresentedQuantity rows come only from aspectscales.json (M-Layer aspect_scale);
+dbinit.py checks that every conversion/cast endpoint is one of them
+(common.aspect_scale_coverage).
 
 Run it through ``dbinit.py json``. Programmatic usage:
 
@@ -88,18 +89,20 @@ class MlayerJsonImportConfig:
 
     skip_post_processing: bool = False
     skip_scale_name_update: bool = False
-    skip_quantity_object_name_update: bool = False
+    skip_display_name_update: bool = False
     skip_dimension_systematic_scale_update: bool = False
 
     collection_files: dict[str, str] = field(
         default_factory=lambda: {
-            "prefixes": "prefixes.json",
             "systems": "systems.json",
             "dimensions": "dimensions.json",
             "aspects": "aspects.json",
+            "quantities": "quantities.json",
+            "aspectquantities": "aspectquantities.json",
             "references": "references.json",
             "units": "units.json",
             "scales": "scales.json",
+            "aspectscales": "aspectscales.json",
             "functions": "functions.json",
             "conversions": "conversions.json",
             "casts": "casts.json",
@@ -112,7 +115,7 @@ class JsonImportResult:
     inserted_counts: dict[str, int]
     skipped_counts: dict[str, int]
     updated_dimension_systematic_scales: int = 0
-    updated_quantity_object_fields: int = 0
+    updated_display_fields: int = 0
     updated_scale_fields: int = 0
 
 
@@ -120,30 +123,20 @@ class MlayerJsonMapper:
     """
     JSON mapper for the harmonized M-Layer data model.
 
-    Collections are transformed in dependency order:
-
-        prefixes
-        systems
-        dimensions
-        aspects
-        units
-        scales
-        functions
-        conversions
-        casts
-
-    The main difference is that conversions and casts are now both imported into
-    ConversionCast.
+    Collections are transformed in dependency order (COLLECTION_ORDER).
+    Conversions and casts are both imported into ConversionCast.
     """
 
     COLLECTION_ORDER = [
-        "prefixes",
         "systems",
         "dimensions",
         "aspects",
+        "quantities",
+        "aspectquantities",
         "references",
         "units",
         "scales",
+        "aspectscales",
         "functions",
         "conversions",
         "casts",
@@ -212,13 +205,9 @@ class MlayerJsonMapper:
                 )
 
             if not self.config.skip_scale_name_update:
-                result.updated_scale_fields = (
-                        self.update_scale_names(session)
-                        )
-            if not self.config.skip_quantity_object_name_update:
-                result.updated_quantity_object_fields = (
-                    self.update_quantity_object_names(session)
-                )
+                result.updated_scale_fields = common.update_scale_names(session, self.registry, self.logger)
+            if not self.config.skip_display_name_update:
+                result.updated_display_fields = common.update_display_names(session, self.registry, self.logger)
 
         self.verify_counts(session)
 
@@ -392,22 +381,6 @@ class MlayerJsonMapper:
     # Individual transforms
     # -------------------------------------------------------------------------
 
-    def transform_prefixes(self, session: Session, obj: dict[str, Any]) -> Any:
-        Prefix = self.registry.require("prefix")
-
-        prefix = Prefix(
-            id=obj.get("id"),
-            ml_name=obj.get("ml_name"),
-            name=obj.get("name"),
-            symbol=obj.get("symbol"),
-            sources=obj.get("sources"),
-            numerator=self.coerce_float(obj.get("numerator")),
-            denominator=self.coerce_float(obj.get("denominator")),
-        )
-
-        session.add(prefix)
-        return prefix
-
     def transform_systems(self, session: Session, obj: dict[str, Any]) -> Any:
         System = self.registry.require("system")
 
@@ -418,7 +391,7 @@ class MlayerJsonMapper:
             symbol=obj.get("symbol"),
             n=self.coerce_int(obj.get("n")),
             basis=obj.get("basis"),
-            sources=", ".join(obj.get("sources")),
+            sources=common.as_list(obj.get("sources")),
         )
 
         session.add(system)
@@ -436,7 +409,6 @@ class MlayerJsonMapper:
                 "id": dimension_id,
                 "exponents": obj.get("exponents"),
                 "formal_system_id": obj.get("formal_system_id"),
-                "is_quotient": obj.get("is_quotient"),
                 # Deliberately skip systematic_scale_id during initial insert.
             },
         )
@@ -464,16 +436,67 @@ class MlayerJsonMapper:
         if isinstance(name, str):
             name = name.replace(" ", "-")
 
+        # aspect.sources is empty upstream since M-Layer v5.114: definitions
+        # and sources are on quantities.
         aspect = Aspect(
             id=obj.get("id"),
             ml_name=obj.get("ml_name"),
             name=name,
             symbol=obj.get("symbol"),
-            sources=", ".join(obj.get("sources")),
         )
 
         session.add(aspect)
         return aspect
+
+    def transform_quantities(self, session: Session, obj: dict[str, Any]) -> Any:
+        Quantity = self.registry.require("quantity")
+
+        quantity = Quantity(
+            id=obj.get("id"),
+            ml_name=obj.get("ml_name"),
+            name=obj.get("name"),
+            symbol=obj.get("symbol"),
+            sources=common.as_list(obj.get("sources")),
+            alternative_names=common.as_list(obj.get("alternative_names")),
+            alternative_symbols=common.as_list(obj.get("alternative_symbols")),
+        )
+
+        session.add(quantity)
+        return quantity
+
+    def transform_aspectquantities(self, session: Session, obj: dict[str, Any]) -> Any:
+        AspectQuantity = self.registry.require("aspect_quantity")
+
+        if not obj.get("aspect_id") or not obj.get("quantity_id"):
+            return self._reject("aspectquantities", obj, "missing aspect_id or quantity_id")
+
+        association = AspectQuantity(aspect_id=obj["aspect_id"], quantity_id=obj["quantity_id"])
+        session.add(association)
+        return association
+
+    def transform_aspectscales(self, session: Session, obj: dict[str, Any]) -> Any:
+        RepresentedQuantity = self.registry.require("represented_quantity")
+
+        if not obj.get("aspect_id") or not obj.get("scale_id"):
+            return self._reject("aspectscales", obj, "missing aspect_id or scale_id")
+
+        represented_quantity = RepresentedQuantity(
+            aspect_id=obj["aspect_id"],
+            scale_id=obj["scale_id"],
+            name=obj.get("name"),
+            symbol=obj.get("symbol"),
+            sources=common.as_list(obj.get("sources")),
+        )
+
+        session.add(represented_quantity)
+        return represented_quantity
+
+    def _reject(self, collection_name: str, obj: dict[str, Any], reason: str) -> None:
+        message = f"Skipping {collection_name} row ({reason}): {obj}"
+        if self.config.strict:
+            raise RuntimeError(message)
+        self.logger.warning(message)
+        return None
 
     def transform_units(self, session: Session, obj: dict[str, Any]) -> Any:
         Unit = self.registry.require("unit")
@@ -483,7 +506,7 @@ class MlayerJsonMapper:
             ml_name=obj.get("ml_name"),
             name=obj.get("name"),
             symbol=obj.get("symbol"),
-            sources=", ".join(obj.get("sources")),
+            sources=common.as_list(obj.get("sources")),
         )
 
         session.add(unit)
@@ -497,7 +520,7 @@ class MlayerJsonMapper:
             ml_name=obj.get("ml_name"),
             name=obj.get("name"),
             symbol=obj.get("symbol"),
-            sources=", ".join(obj.get("sources")),
+            sources=common.as_list(obj.get("sources")),
         )
 
         session.add(reference)
@@ -512,18 +535,18 @@ class MlayerJsonMapper:
             "name": obj.get("name"),
             "symbol": obj.get("symbol"),
             "scale_type": obj.get("type") or obj.get("scale_type"),
-            "in_point_reference": obj.get("in_point"),
-            "bi_point_l_refernce": obj.get("bi_point_l"),
-            "bi_point_h_reference": obj.get("bi_point_h"),
+            "in_point_reference_id": obj.get("in_point"),
+            "bi_point_l_reference_id": obj.get("bi_point_l"),
+            "bi_point_h_reference_id": obj.get("bi_point_h"),
             "is_systematic": obj.get("is_systematic"),
             "is_special": obj.get("is_special"),
             "is_augmented": obj.get("is_augmented"),
             "unit_id": obj.get("unit_id"),
-            "prefix_id": obj.get("prefix_id"),
             "system_dimensions_id": obj.get("system_dimensions_id"),
             "system_id": obj.get("system_id"),
             "root_scale_id": obj.get("root_scale_id"),
-            "sources": ", ".join(obj.get("sources")),
+            "scale_factor": obj.get("scale_factor"),
+            "sources": common.as_list(obj.get("sources")),
         }
 
         values = self.keep_model_columns(Scale, values)
@@ -654,66 +677,7 @@ class MlayerJsonMapper:
 
         session.add(conversion_cast)
 
-        self.ensure_quantity_object(
-            session=session,
-            scale_id=src_scale_id,
-            aspect_id=src_aspect_id,
-        )
-
-        self.ensure_quantity_object(
-            session=session,
-            scale_id=dst_scale_id,
-            aspect_id=dst_aspect_id,
-        )
-
         return conversion_cast
-
-    def ensure_quantity_object(
-        self,
-        session: Session,
-        *,
-        scale_id: str | None,
-        aspect_id: str | None,
-    ) -> Any | None:
-        """
-        Ensure a QuantityObject exists for the scale/aspect pair.
-
-        This mirrors the earlier mapper behaviour where conversions and casts
-        were used to populate Aspect.scales / QuantityObject relationships.
-        """
-
-        if not scale_id or not aspect_id:
-            return None
-
-        QuantityObject = self.registry.get("quantityobject_table")
-
-        if QuantityObject is None:
-            self.logger.warning("QuantityObject model not found; cannot ensure scale/aspect pair")
-            return None
-
-        existing = (
-            session.query(QuantityObject)
-            .filter(
-                QuantityObject.scale_id == scale_id,
-                QuantityObject.aspect_id == aspect_id,
-            )
-            .first()
-        )
-
-        if existing is not None:
-            return existing
-
-        values = {
-            "scale_id": scale_id,
-            "aspect_id": aspect_id,
-        }
-
-        values = self.keep_model_columns(QuantityObject, values)
-
-        quantity_object = QuantityObject(**values)
-        session.add(quantity_object)
-
-        return quantity_object
 
     # -------------------------------------------------------------------------
     # Post-processing
@@ -797,193 +761,6 @@ class MlayerJsonMapper:
         return updated
 
 
-    def update_scale_names(self, session: Session) -> int:
-        """
-        Populate missing Scale name and symbol fields.
-
-        If Scale.name is missing, derive it from:
-            <scale_type> <unit.name>
-
-        If Scale.symbol is missing, derive it from:
-            <scale_type> <unit.symbol>
-
-        This should run as a post-processing step after Scale and Unit records
-        have been loaded, and before QuantityObject names/symbols are updated.
-        """
-
-        Scale = self.registry.get("scale")
-        Unit = self.registry.get("unit")
-
-        if not all([Scale, Unit]):
-            self.logger.warning(
-                "Cannot update Scale names: required models not found"
-            )
-            return 0
-
-        updated = 0
-
-        scales = session.query(Scale).all()
-
-        for scale in scales:
-            scale_type = getattr(scale, "scale_type", None)
-
-            unit = None
-            unit_id = getattr(scale, "unit_id", None)
-
-            if unit_id:
-                unit = session.get(Unit, unit_id)
-
-            unit_name = getattr(unit, "name", None) if unit is not None else None
-            unit_symbol = getattr(unit, "symbol", None) if unit is not None else None
-
-            if hasattr(scale, "name") and not getattr(scale, "name", None):
-                computed_name = None
-
-                if scale_type and unit_name:
-                    computed_name = f"{scale_type} {unit_name}"
-                elif unit_name:
-                    computed_name = unit_name
-                elif scale_type:
-                    computed_name = scale_type
-
-                if computed_name:
-                    setattr(scale, "name", computed_name)
-                    updated += 1
-
-            if hasattr(scale, "symbol") and not getattr(scale, "symbol", None):
-                computed_symbol = None
-
-                if scale_type and unit_symbol:
-                    computed_symbol = f"{scale_type} {unit_symbol}"
-                elif unit_symbol:
-                    computed_symbol = unit_symbol
-                elif scale_type:
-                    computed_symbol = scale_type
-
-                if computed_symbol:
-                    setattr(scale, "symbol", computed_symbol)
-                    updated += 1
-
-        session.flush()
-
-        self.logger.info("Updated %s Scale derived fields", updated)
-        return updated
-
-
-    def update_quantity_object_names(self, session: Session) -> int:
-        """
-        Populate derived QuantityObject fields where those columns exist.
-
-        This approximates the earlier mlayer_mapper.py logic:
-        - quantity_name
-        - quantity_symbol
-        - system_symbol
-        """
-
-        QuantityObject = self.registry.get("quantityobject_table")
-        Aspect = self.registry.get("aspect")
-        Scale = self.registry.get("scale")
-        Unit = self.registry.get("unit")
-        Dimension = self.registry.get("dimension")
-        System = self.registry.get("system")
-
-        if not all([QuantityObject, Aspect, Scale, Unit]):
-            self.logger.warning(
-                "Cannot update QuantityObject names: required models not found"
-            )
-            return 0
-
-        updated = 0
-
-        quantity_objects = session.query(QuantityObject).all()
-
-        for qo in quantity_objects:
-            aspect = session.get(Aspect, qo.aspect_id)
-            scale = session.get(Scale, qo.scale_id)
-
-            if aspect is None or scale is None:
-                continue
-
-            unit = None
-
-            if getattr(scale, "unit_id", None):
-                unit = session.get(Unit, scale.unit_id)
-            
-            if hasattr(qo, "quantity_name"):
-                current_name = getattr(qo, "name", None)
-
-                aspect_name = getattr(aspect, "name", None)
-                scale_name = getattr(scale, "name", None)
-                unit_name = getattr(unit, "name", None) if unit is not None else None
-
-                if current_name:
-                    computed_name = current_name
-                elif aspect_name and scale_name:
-                    computed_name = f"{aspect_name} {scale_name}"
-                elif aspect_name and unit_name:
-                    computed_name = f"{aspect_name} {unit_name}"
-                elif scale_name:
-                    computed_name = scale_name
-                elif unit_name:
-                    computed_name = unit_name
-                else:
-                    computed_name = None
-
-                if computed_name and getattr(qo, "quantity_name", None) != computed_name:
-                    setattr(qo, "quantity_name", computed_name)
-                    updated += 1
-
-            if hasattr(qo, "quantity_symbol"):
-                current_symbol = getattr(qo, "symbol", None)
-
-                aspect_symbol = getattr(aspect, "symbol", None)
-                scale_symbol = getattr(scale, "symbol", None)
-                unit_symbol = getattr(unit, "symbol", None) if unit is not None else None
-
-                if current_symbol:
-                    computed_symbol = current_symbol
-                elif aspect_symbol and scale_symbol:
-                    computed_symbol = f"{aspect_symbol} {scale_symbol}"
-                elif aspect_symbol and unit_symbol:
-                    computed_symbol = f"{aspect_symbol} {unit_symbol}"
-                elif scale_symbol:
-                    computed_symbol = scale_symbol
-                elif unit_symbol:
-                    computed_symbol = unit_symbol
-                else:
-                    computed_symbol = None
-
-                if computed_symbol and getattr(qo, "quantity_symbol", None) != computed_symbol:
-                    setattr(qo, "quantity_symbol", computed_symbol)
-                    updated += 1
-
-            if hasattr(qo, "system_symbol"):
-                system_symbol = None
-
-                dimension_id = getattr(scale, "system_dimensions_id", None)
-
-                if dimension_id and Dimension is not None and System is not None:
-                    dimension = session.get(Dimension, dimension_id)
-
-                    if dimension is not None:
-                        formal_system_id = getattr(dimension, "formal_system_id", None)
-
-                        if formal_system_id:
-                            system = session.get(System, formal_system_id)
-
-                            if system is not None:
-                                system_symbol = getattr(system, "symbol", None)
-
-                if system_symbol and getattr(qo, "system_symbol", None) != system_symbol:
-                    setattr(qo, "system_symbol", system_symbol)
-                    updated += 1
-
-        session.flush()
-
-        self.logger.info("Updated %s QuantityObject derived fields", updated)
-
-        return updated
-
     # -------------------------------------------------------------------------
     # Utility methods
     # -------------------------------------------------------------------------
@@ -1029,9 +806,7 @@ class MlayerJsonMapper:
 
             actual = session.query(model).count()
 
-            # Actual may be greater than direct inserted count because
-            # QuantityObject rows can be created while importing conversions/casts.
-            status = "OK" if actual >= expected else "MISMATCH"
+            status = "OK" if actual == expected else "MISMATCH"
 
             self.logger.info(
                 "  %-25s inserted=%s actual=%s %s",

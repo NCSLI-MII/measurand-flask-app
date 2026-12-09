@@ -42,6 +42,22 @@ from miiflask.mappers.common import MlayerModelRegistry
 
 LOG = logging.getLogger("mlayer_sql_dump_mapper")
 
+# PostgreSQL COPY text format escapes: \b \f \n \r \t \v, octal \d{1,3},
+# hex \xh{1,2}; a backslash before any other character stands for that character.
+_COPY_ESCAPE_RE = re.compile(r"\\(?:([bfnrtv])|([0-7]{1,3})|x([0-9A-Fa-f]{1,2})|(.))", re.DOTALL)
+_COPY_CONTROL = {"b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t", "v": "\v"}
+
+
+def _copy_escape_replacement(match: "re.Match[str]") -> str:
+    control, octal, hexa, other = match.groups()
+    if control:
+        return _COPY_CONTROL[control]
+    if octal:
+        return chr(int(octal, 8))
+    if hexa:
+        return chr(int(hexa, 16))
+    return other
+
 
 @dataclass
 class CopyBlock:
@@ -54,9 +70,9 @@ class CopyBlock:
 class ImportResult:
     inserted_counts: dict[str, int]
     skipped_counts: dict[str, int] = field(default_factory=dict)
-    derived_quantity_objects: int = 0
     updated_dimension_systematic_scales: int = 0
-    updated_quantity_object_fields: int = 0
+    updated_scale_fields: int = 0
+    updated_display_fields: int = 0
 
 
 @dataclass
@@ -70,8 +86,8 @@ class MlayerDumpImportConfig:
     echo_sql: bool = False
     disable_sqlite_foreign_keys_during_import: bool = True
     skip_post_processing: bool = False
-    skip_quantity_object_derivation: bool = False
-    skip_quantity_object_name_update: bool = False
+    skip_scale_name_update: bool = False
+    skip_display_name_update: bool = False
     skip_dimension_systematic_scale_update: bool = False
 
 
@@ -202,20 +218,9 @@ class PgDumpCopyParser:
         if value == r"\N":
             return None
 
-        replacements = {
-            r"\b": "\b",
-            r"\f": "\f",
-            r"\n": "\n",
-            r"\r": "\r",
-            r"\t": "\t",
-            r"\v": "\v",
-            r"\\": "\\",
-        }
-
-        for src, dst in replacements.items():
-            value = value.replace(src, dst)
-
-        return value
+        # Single pass, so an escaped backslash followed by a letter (LaTeX such as
+        # "\\nu" in the dump) is not re-read as a control escape ("\n").
+        return _COPY_ESCAPE_RE.sub(_copy_escape_replacement, value)
 
 
 class MlayerDumpTransforms:
@@ -252,47 +257,12 @@ class MlayerDumpTransforms:
         return str(cls.strip_outer_pg_quotes(value))
 
     @staticmethod
-    def parse_pg_array_as_reference(value: Any) -> str | None:
-        """
-        Convert PostgreSQL text[] values to the application reference string.
-
-        Examples:
-            {}                           -> None
-            {https://example.org}        -> https://example.org
-            {"NIST Special Publication"} -> NIST Special Publication
-            {a,b}                        -> a; b
-        """
-        if value is None:
-            return None
-
-        value = str(value).strip()
-
-        if value == "{}":
-            return None
-
-        if value.startswith("{") and value.endswith("}"):
-            inner = value[1:-1]
-
-            if not inner:
-                return None
-
-            try:
-                reader = csv.reader([inner], delimiter=",", quotechar='"', escapechar="\\")
-                items = next(reader)
-                items = [item.strip() for item in items if item.strip()]
-                return "; ".join(items) if items else None
-            except Exception:
-                return inner
-
-        return value
-
-    @staticmethod
     def parse_pg_array_as_sources(value: Any) -> list[str] | None:
         """
-        Convert PostgreSQL text[] values to the application sources string if handled as JSON/list column
+        Convert a PostgreSQL text[] value to a list of strings (JSON list column).
 
         Examples:
-            {}                           -> None
+            {}                           -> []
             {https://example.org}        -> [https://example.org]
             {"NIST Special Publication"} -> [NIST Special Publication]
             {a,b}                        -> [a, b]
@@ -359,43 +329,37 @@ class MlayerDumpTransforms:
 
     @classmethod
     def build_transforms(cls) -> dict[str, dict[str, Callable[[Any], Any]]]:
-        source_ref = cls.parse_pg_array_as_reference
+        # text[] columns become JSON lists, as in the JSON source.
+        text_list = cls.parse_pg_array_as_sources
 
         return {
             "aspect": {
                 "name": cls.normalise_aspect_name,
-                "sources": source_ref,
             },
-            "prefix": {
-                "numerator": cls.coerce_float,
-                "denominator": cls.coerce_float,
-                "sources": source_ref,
+            "quantity": {
+                "sources": text_list,
+                "alternative_names": text_list,
+                "alternative_symbols": text_list,
             },
             "unit": {
-                "sources": source_ref,
+                "sources": text_list,
+            },
+            "reference": {
+                "sources": text_list,
             },
             "system": {
                 "n": cls.coerce_int,
-                "sources": source_ref,
-            },
-            "dimension": {
-                "is_quotient": cls.coerce_bool,
+                "sources": text_list,
             },
             "scale": {
                 "is_systematic": cls.coerce_bool,
                 "is_special": cls.coerce_bool,
                 "is_augmented": cls.coerce_bool,
-                "sources": source_ref,
+                "sources": text_list,
             },
-            "quantityobject_table": {
-                "sources": source_ref,
+            "represented_quantity": {
+                "sources": text_list,
             },
-            #"conversion": {
-            #    "parameters": cls.normalise_parameters,
-            #},
-            #"cast": {
-            #    "parameters": cls.normalise_parameters,
-            #},
             "conversion_cast": {
                 "is_cast": cls.coerce_bool,
                 "parameters": cls.normalise_parameters,
@@ -479,15 +443,11 @@ class MlayerSqlDumpMapper:
                     self.update_dimension_systematic_scales(session)
                 )
 
-            if not self.config.skip_quantity_object_derivation:
-                result.derived_quantity_objects = (
-                    self.ensure_quantity_objects_from_conversion_cast(session)
-                )
+            if not self.config.skip_scale_name_update:
+                result.updated_scale_fields = common.update_scale_names(session, self.registry, self.logger)
 
-            if not self.config.skip_quantity_object_name_update:
-                result.updated_quantity_object_fields = (
-                    self.update_quantity_object_names(session)
-                )
+            if not self.config.skip_display_name_update:
+                result.updated_display_fields = common.update_display_names(session, self.registry, self.logger)
 
         self.verify_counts(session, inserted_counts)
         return result
@@ -597,21 +557,15 @@ class MlayerSqlDumpMapper:
         """
         Source pg_dump table -> target ORM model and column mapping.
 
-        This mapping is intentionally aligned with mlayer_mapper.py:
+        Aligned with the JSON importer:
         - function -> transform
-        - aspect_scale -> quantityobject_table
-        - sources -> sources
-        - scale.type -> scale.scale_type
-
-        sources remains sources and can be parsed as list-value provenance
-        see parse_pg_array_as_sources
-        and update in build_transforms to use source_list = parse_pg_array_as_sources
+        - aspect_scale -> represented_quantity
+        - scale.type -> scale.scale_type; in_point / bi_point_l / bi_point_h
+          -> *_reference_id
+        - text[] columns (sources, alternative_*) -> JSON lists
+        Source columns without a model column (e.g. aspect.sources) are dropped.
         """
         return {
-            "prefix": {
-                "model": self.registry.get("prefix"),
-                "column_map": {},
-                },
             "system": {
                 "model": self.registry.get("system"),
                 "column_map": {},
@@ -628,6 +582,14 @@ class MlayerSqlDumpMapper:
                 "model": self.registry.get("aspect"),
                 "column_map": {},
                 },
+            "quantity": {
+                "model": self.registry.get("quantity"),
+                "column_map": {},
+                },
+            "aspect_quantity": {
+                "model": self.registry.get("aspect_quantity"),
+                "column_map": {},
+                },
             "unit": {
                 "model": self.registry.get("unit"),
                 "column_map": {},
@@ -636,6 +598,9 @@ class MlayerSqlDumpMapper:
                 "model": self.registry.get("scale"),
                 "column_map": {
                     "type": "scale_type",
+                    "in_point": "in_point_reference_id",
+                    "bi_point_l": "bi_point_l_reference_id",
+                    "bi_point_h": "bi_point_h_reference_id",
                     },
                 },
             "function": {
@@ -643,26 +608,22 @@ class MlayerSqlDumpMapper:
                 "column_map": {},
                 },
             "aspect_scale": {
-                "model": self.registry.get("quantityobject_table"),
+                "model": self.registry.get("represented_quantity"),
                 "column_map": {},
                 },
         }
 
     def order_blocks_for_import(self, blocks: list[CopyBlock]) -> list[CopyBlock]:
         """
-        Match mlayer_mapper.py's broad load order.
-
-        mlayer_mapper.py order:
-            prefixes, systems, dimensions, aspects, units, scales, functions
-
-        Then:
-            aspect_scale and conversion_cast.
+        Dependency order, as in the JSON importer (foreign keys are not enforced
+        during the load, so references may still come last).
         """
         priority = {
-            "prefix": 10,
             "system": 20,
             "dimension": 30,
             "aspect": 40,
+            "quantity": 42,
+            "aspect_quantity": 44,
             "unit": 50,
             "scale": 60,
             "function": 70,
@@ -845,93 +806,6 @@ class MlayerSqlDumpMapper:
 
         return row
 
-    def conversion_cast_source_rows(self) -> list[dict[str, Any]]:
-        rows: list[dict[str, Any]] = []
-
-        for block in self.blocks:
-            if block.table_name != "conversion_cast":
-                continue
-
-            for source_row in block.rows:
-                row = self.map_conversion_cast_row(source_row)
-                filter_reasons = self.sql_filter_reasons("conversion_cast", row)
-
-                if filter_reasons:
-                    continue
-
-                rows.append(row)
-
-        return rows
-
-    def ensure_quantity_objects_from_conversion_cast(self, session: Session) -> int:
-        """
-        Align with mlayer_mapper.py's getScaleAspectAssociations behaviour.
-
-        The JSON mapper creates QuantityObject rows from conversions and casts.
-        If aspect_scale already populated them, this method skips existing pairs.
-        """
-        qo_model = self.registry.get("quantityobject_table")
-
-        if qo_model is None:
-            self.logger.warning(
-                "Cannot derive QuantityObject rows: quantityobject_table model not found"
-            )
-            return 0
-
-        added = 0
-
-        for row in self.conversion_cast_source_rows():
-            is_cast = self.transforms_cls.coerce_bool(row.get("is_cast"))
-
-            pairs: list[tuple[Any, Any]] = []
-
-            if is_cast:
-                if row.get("src_scale_id") and row.get("src_aspect_id"):
-                    pairs.append((row["src_scale_id"], row["src_aspect_id"]))
-
-                if row.get("dst_scale_id") and row.get("dst_aspect_id"):
-                    pairs.append((row["dst_scale_id"], row["dst_aspect_id"]))
-            else:
-                aspect_id = (
-                    row.get("aspect_id")
-                    or row.get("src_aspect_id")
-                    or row.get("dst_aspect_id")
-                )
-
-                if row.get("src_scale_id") and aspect_id:
-                    pairs.append((row["src_scale_id"], aspect_id))
-
-                if row.get("dst_scale_id") and aspect_id:
-                    pairs.append((row["dst_scale_id"], aspect_id))
-
-            for scale_id, aspect_id in pairs:
-                existing = (
-                    session.query(qo_model)
-                    .filter(
-                        qo_model.scale_id == scale_id,
-                        qo_model.aspect_id == aspect_id,
-                    )
-                    .first()
-                )
-
-                if existing is not None:
-                    continue
-
-                session.add(qo_model(scale_id=scale_id, aspect_id=aspect_id))
-                added += 1
-
-        session.flush()
-
-        if added:
-            self.logger.info(
-                "Derived %s missing QuantityObject rows from conversion_cast",
-                added,
-            )
-        else:
-            self.logger.info("No missing QuantityObject rows needed to be derived")
-
-        return added
-
     def update_dimension_systematic_scales(self, session: Session) -> int:
         """
         Apply deferred Dimension.systematic_scale_id values captured from the SQL dump.
@@ -1015,92 +889,6 @@ class MlayerSqlDumpMapper:
         return count
 
 
-    def update_quantity_object_names(self, session: Session) -> int:
-        """
-        Approximate mlayer_mapper.py's QuantityObject display-field update.
-
-        This only sets fields that actually exist in the current ORM model.
-        """
-        qo_model = self.registry.get("quantityobject_table")
-        aspect_model = self.registry.get("aspect")
-        scale_model = self.registry.get("scale")
-        unit_model = self.registry.get("unit")
-        dimension_model = self.registry.get("dimension")
-        system_model = self.registry.get("system")
-
-        if not all([qo_model, aspect_model, scale_model, unit_model]):
-            self.logger.warning(
-                "Cannot update QuantityObject names: required models not found"
-            )
-            return 0
-
-        updated = 0
-        quantity_objects = session.query(qo_model).all()
-
-        for qo in quantity_objects:
-            aspect = session.get(aspect_model, qo.aspect_id)
-            scale = session.get(scale_model, qo.scale_id)
-
-            if aspect is None or scale is None:
-                continue
-
-            unit = None
-            if getattr(scale, "unit_id", None):
-                unit = session.get(unit_model, scale.unit_id)
-
-            if hasattr(qo, "quantity_name"):
-                current_name = getattr(qo, "name", None)
-
-                if current_name:
-                    computed_name = current_name
-                elif getattr(scale, "name", None):
-                    computed_name = f"{aspect.name} {scale.name}"
-                elif unit is not None and getattr(unit, "name", None):
-                    computed_name = f"{aspect.name} {unit.name}"
-                else:
-                    computed_name = None
-
-                if computed_name and getattr(qo, "quantity_name", None) != computed_name:
-                    setattr(qo, "quantity_name", computed_name)
-                    updated += 1
-
-            if hasattr(qo, "quantity_symbol"):
-                current_symbol = getattr(qo, "symbol", None)
-
-                if current_symbol:
-                    computed_symbol = current_symbol
-                elif getattr(scale, "symbol", None):
-                    computed_symbol = f"{aspect.symbol} {scale.symbol}"
-                elif unit is not None and getattr(unit, "symbol", None):
-                    computed_symbol = f"{aspect.symbol} {unit.symbol}"
-                else:
-                    computed_symbol = None
-
-                if computed_symbol and getattr(qo, "quantity_symbol", None) != computed_symbol:
-                    setattr(qo, "quantity_symbol", computed_symbol)
-                    updated += 1
-
-            if hasattr(qo, "system_symbol"):
-                system_symbol = None
-
-                dimension_id = getattr(scale, "system_dimensions_id", None)
-                if dimension_id and dimension_model is not None and system_model is not None:
-                    dimension = session.get(dimension_model, dimension_id)
-                    if dimension is not None:
-                        formal_system_id = getattr(dimension, "formal_system_id", None)
-                        if formal_system_id:
-                            system = session.get(system_model, formal_system_id)
-                            if system is not None:
-                                system_symbol = getattr(system, "symbol", None)
-
-                if system_symbol and getattr(qo, "system_symbol", None) != system_symbol:
-                    setattr(qo, "system_symbol", system_symbol)
-                    updated += 1
-
-        session.flush()
-        self.logger.info("Updated %s QuantityObject derived fields", updated)
-        return updated
-
     def verify_counts(
         self,
         session: Session,
@@ -1115,7 +903,7 @@ class MlayerSqlDumpMapper:
                 continue
 
             actual = session.query(model).count()
-            status = "OK" if actual >= expected else "MISMATCH"
+            status = "OK" if actual == expected else "MISMATCH"
 
             self.logger.info(
                 "  %-25s inserted=%s actual=%s %s",

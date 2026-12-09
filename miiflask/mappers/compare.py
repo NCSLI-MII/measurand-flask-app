@@ -18,8 +18,9 @@ remains is worth investigating:
 * Columns the JSON source does not carry (``compare_json_absent_columns``,
   default off): e.g. ``ml_name``; see JSON_ABSENT_COLUMNS.
 * Formatting-only differences: '' vs NULL, surrounding whitespace, 't'/'f'
-  booleans, ``sources`` separators (', ' vs '; ', '{}'), and the text form of
-  conversion ``parameters`` ("{'a': '1'}" vs "{'a':'1'}").
+  booleans, empty lists vs NULL in list columns (``sources``,
+  ``alternative_*``), and the text form of conversion ``parameters``
+  ("{'a': '1'}" vs "{'a':'1'}").
 """
 
 from __future__ import annotations
@@ -27,7 +28,6 @@ from __future__ import annotations
 import ast
 import json
 import logging
-import re
 import sqlite3
 from collections import Counter
 from dataclasses import dataclass, field
@@ -39,11 +39,12 @@ from miiflask.mappers.common import FILTERED_ASPECT_IDS, FILTERED_SCALE_IDS
 LOG = logging.getLogger("mlayer_compare")
 
 # Tables compared by primary key.
-PK_TABLES = ["aspect", "unit", "prefix", "system", "dimension", "scale", "transform", "reference"]
+PK_TABLES = ["aspect", "quantity", "unit", "system", "dimension", "scale", "transform", "reference"]
 
 # Tables compared by a semantic key (generated ids are not comparable).
 KEYED_TABLES = {
-    "quantityobject_table": ("aspect_id", "scale_id"),
+    "aspect_quantity": ("aspect_id", "quantity_id"),
+    "represented_quantity": ("aspect_id", "scale_id"),
     "conversion_cast": (
         "is_cast", "src_aspect_id", "src_scale_id", "dst_aspect_id", "dst_scale_id",
         "transform_id", "parameters",
@@ -56,10 +57,9 @@ ALWAYS_IGNORED = {"id"}
 # Columns the JSON (API) source does not provide; "*" applies to every table.
 JSON_ABSENT_COLUMNS = {
     "*": {"ml_name"},
-    "scale": {"root_scale_id", "scale_factor", "prefix_id"},
+    "scale": {"root_scale_id", "scale_factor"},
 }
 
-_SOURCES_SPLIT = re.compile(r"\s*[;,]\s*")
 
 
 # -----------------------------------------------------------------------------
@@ -80,12 +80,16 @@ def normalise_value(value: Any) -> Any:
     return value
 
 
-def normalise_sources(value: Any) -> Any:
-    value = normalise_value(value)
-    if value is None or value == "{}":
+def normalise_list(value: Any) -> Any:
+    """JSON list columns (stored as JSON text): compare as tuples; [] equals NULL."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            value = [value]
+    if not value:
         return None
-    items = tuple(item for item in _SOURCES_SPLIT.split(str(value)) if item)
-    return items or None
+    return tuple(str(item).strip() for item in value)
 
 
 def normalise_parameters(value: Any) -> Any:
@@ -100,7 +104,12 @@ def normalise_parameters(value: Any) -> Any:
     return value
 
 
-COLUMN_NORMALISERS = {"sources": normalise_sources, "parameters": normalise_parameters}
+COLUMN_NORMALISERS = {
+    "sources": normalise_list,
+    "alternative_names": normalise_list,
+    "alternative_symbols": normalise_list,
+    "parameters": normalise_parameters,
+}
 
 
 def normalise(column: str, value: Any) -> Any:

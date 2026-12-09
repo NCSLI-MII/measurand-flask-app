@@ -225,6 +225,9 @@ class TaxonomyMapper:
         self._mii_taxons_list = None
         self._mii_comment = None
         self.Session = session
+        # mtc:mLayer references whose aspect differs from the loaded M-Layer
+        # data (filled by roundtrip); see reconcile_mlayer_refs.
+        self.aspect_warnings = []
 
     def xml_template(self, **kwargs):
         """
@@ -467,6 +470,7 @@ class TaxonomyMapper:
                 validation_errors += 1
                 continue
             dict_ = self._getTaxonDict(obj, self._schemas["measurandtaxon"])
+            self.reconcile_mlayer_refs(taxon)
             case = TestCase()
             case.maxDiff = None
             try:
@@ -481,9 +485,53 @@ class TaxonomyMapper:
                 print(e)
                 validation_errors += 1
 
+        if self.aspect_warnings:
+            print(f"Aspect references differing from the M-Layer data: {len(self.aspect_warnings)} "
+                  "(reported, not validation errors)")
         print("Total validation errors: ", validation_errors)
         if validation_errors > 0:
             raise ValidationError(f"{validation_errors} taxon roundtrip validation error(s)")
+
+    def _mlayer_refs(self, taxon):
+        """Yield (element label, mtc:mLayer holder dict) for the Result and each Parameter."""
+        result = taxon.get("mtc:Result")
+        if isinstance(result, dict) and "mtc:mLayer" in result:
+            yield "Result", result
+        parameters = taxon.get("mtc:Parameter") or []
+        if isinstance(parameters, dict):
+            parameters = [parameters]
+        for parameter in parameters:
+            if isinstance(parameter, dict) and "mtc:mLayer" in parameter:
+                yield f"Parameter {parameter.get('@name')}", parameter
+
+    def reconcile_mlayer_refs(self, taxon):
+        """
+        Align a source taxon's mtc:mLayer references with the loaded M-Layer
+        aspects before the roundtrip comparison, recording each difference in
+        self.aspect_warnings instead of failing:
+
+        - same aspect id, different name (M-Layer renamed the aspect): the
+          source copy takes the M-Layer name ("renamed");
+        - aspect id not in M-Layer (removed upstream; left unlinked on load):
+          the reference is dropped from the source copy ("unknown").
+
+        The XML export uses the M-Layer names, so these warnings list what a
+        taxonomy update has to change. Modifies ``taxon`` in place.
+        """
+        for element, holder in list(self._mlayer_refs(taxon)):
+            ref = holder["mtc:mLayer"]
+            aspect_id, source_name = ref.get("@id"), ref.get("@aspect")
+            aspect = self.Session.get(Aspect, aspect_id) if aspect_id else None
+            if aspect is None:
+                self.aspect_warnings.append({"taxon": taxon["@name"], "element": element, "aspect_id": aspect_id,
+                                             "source_name": source_name, "mlayer_name": None,
+                                             "kind": "unknown"})
+                del holder["mtc:mLayer"]
+            elif aspect.name != source_name:
+                self.aspect_warnings.append({"taxon": taxon["@name"], "element": element, "aspect_id": aspect_id,
+                                             "source_name": source_name, "mlayer_name": aspect.name,
+                                             "kind": "renamed"})
+                holder["mtc:mLayer"] = dict(ref, **{"@aspect": aspect.name})
 
     def loadTaxonomy(self):
         admin = model.Administrative(mii_comment=self._mii_comment)
@@ -495,7 +543,7 @@ class TaxonomyMapper:
             except Exception as e:
                 raise e
 
-    def extractTaxonomy_v2(self):
+    def extractTaxonomy(self):
         if isinstance(self._path, Path):
             with self._path.open() as f:
                 mii_dict = xmltodict.parse(f.read(), process_comments=True)
