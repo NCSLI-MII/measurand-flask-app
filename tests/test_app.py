@@ -14,6 +14,7 @@ from miiflask.flask.app import create_app, select_config
 from miiflask.flask.config import DevelopmentConfig, ProductionConfig, TestingConfig
 
 PATCH_URL = "/api/represented_quantity/AS2/SC1/cordra/"
+QUANTITY_PATCH_URL = "/api/quantity/QU87/cordra/"
 
 
 class InMemoryProductionConfig(ProductionConfig):
@@ -70,6 +71,7 @@ class ApiWritesGateTest(unittest.TestCase):
         self.assertNotIn("api_writes", app.blueprints)
         client = app.test_client()
         self.assertEqual(client.patch(PATCH_URL, json={"cordra_id": "x"}).status_code, 404)
+        self.assertEqual(client.patch(QUANTITY_PATCH_URL, json={"cordra_id": "x"}).status_code, 404)
         self.assertEqual(client.get("/admin/").status_code, 404)
 
     def test_test_config_registers_write_routes(self):

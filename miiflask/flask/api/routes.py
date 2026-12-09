@@ -20,26 +20,31 @@ from miiflask.flask.db import (
         objs_serialize_json
         )
 
-from miiflask.flask.models.mlayer import ( 
+from miiflask.flask.models.mlayer import (
         Aspect,
+        Quantity,
+        RepresentedQuantity,
         Scale,
         Unit,
         System,
-        QuantityObject
         )
 
 from miiflask.flask.models.taxonomy import MeasurandTaxon
 
 from miiflask.flask.models.schemas import (
-        MeasurandTaxonSchema, 
+        MeasurandTaxonSchema,
         AspectSchema,
+        QuantitySchema,
+        RepresentedQuantitySchema,
         ScaleSchema,
         UnitSchema,
         SystemSchema,
-        QuantityObjectSchema
         )
 
-from miiflask.flask.serializers.cordra import quantity_object_to_cordra_content
+from miiflask.flask.serializers.cordra import (
+        quantity_to_cordra_content,
+        represented_quantity_to_cordra_content,
+        )
 
 measurand_schema = MeasurandTaxonSchema()
 measurands_schema = MeasurandTaxonSchema(many=True)
@@ -51,20 +56,17 @@ unit_schema = UnitSchema()
 units_schema = UnitSchema(many=True)
 system_schema = SystemSchema()
 systems_schema = SystemSchema(many=True)
-quantityobject_schema = QuantityObjectSchema()
-quantityobjects_schema = QuantityObjectSchema(many=True)
+represented_quantity_schema = RepresentedQuantitySchema()
+represented_quantities_schema = RepresentedQuantitySchema(many=True)
+quantity_schema = QuantitySchema()
+quantities_schema = QuantitySchema(many=True)
 
 
-
-@bp.route("/api/represented_quantities/", methods=["GET"])
-def api_represented_quantities():
+def _page(stmt, model, schema):
     """
-    List quantity object representations.
+    Paged listing shared by the Cordra-oriented collections.
 
-    Optional query parameters:
-      missing_cordra_id=true
-      limit=100
-      offset=0
+    Query parameters: missing_cordra_id=true, limit (1..1000, default 100), offset.
     """
     session = get_session()
 
@@ -75,47 +77,45 @@ def api_represented_quantities():
     limit = min(max(limit, 1), 1000)
     offset = max(offset, 0)
 
-    stmt = (
-        select(QuantityObject)
-        .options(
-            selectinload(QuantityObject.scale),
-            selectinload(QuantityObject.aspect),
-            selectinload(QuantityObject.transformations)
-        )
-        .order_by(QuantityObject.aspect_id, QuantityObject.scale_id)
-        .limit(limit)
-        .offset(offset)
-    )
+    if missing_cordra_id in {"1", "true", "yes"}:
+        stmt = stmt.where(model.cordra_id.is_(None))
 
-    if missing_cordra_id in ("true", "1", "yes"):
-        stmt = stmt.where(QuantityObject.cordra_id.is_(None))
-
-    objects = session.scalars(stmt).all()
+    objects = session.scalars(stmt.offset(offset).limit(limit)).all()
 
     return jsonify({
         "limit": limit,
         "offset": offset,
         "count": len(objects),
-        "items": quantityobjects_schema.dump(objects)
+        "items": schema.dump(objects)
     })
 
 
-# Views for API
+@bp.route("/api/represented_quantities/", methods=["GET"])
+def api_represented_quantities():
+    """List aspect-scale pairs (see _page for query parameters)."""
+    stmt = (
+        select(RepresentedQuantity)
+        .options(
+            selectinload(RepresentedQuantity.scale),
+            selectinload(RepresentedQuantity.aspect),
+            selectinload(RepresentedQuantity.transformations),
+            selectinload(RepresentedQuantity.quantities),
+        )
+        .order_by(RepresentedQuantity.aspect_id, RepresentedQuantity.scale_id)
+    )
+    return _page(stmt, RepresentedQuantity, represented_quantities_schema)
+
+
+def _represented_quantity_or_404(aspect_id, scale_id):
+    rq = get_session().get(RepresentedQuantity, {"scale_id": scale_id, "aspect_id": aspect_id})
+    if rq is None:
+        abort(404)
+    return rq
+
+
 @bp.route("/api/represented_quantity/<string:aspect_id>/<string:scale_id>/", methods=["GET"])
 def api_represented_quantity(aspect_id, scale_id):
-    session = get_session()
-    qo = session.get(
-        QuantityObject,
-        {
-            "scale_id": scale_id,
-            "aspect_id": aspect_id,
-        }
-    )
-
-    if qo is None:
-        abort(404)
-    data = quantityobject_schema.dump(qo)
-    return data
+    return represented_quantity_schema.dump(_represented_quantity_or_404(aspect_id, scale_id))
 
 
 @bp.route(
@@ -123,23 +123,37 @@ def api_represented_quantity(aspect_id, scale_id):
     methods=["GET"]
 )
 def api_represented_quantity_cordra_content(aspect_id, scale_id):
-    session = get_session()
+    data = represented_quantity_schema.dump(_represented_quantity_or_404(aspect_id, scale_id))
+    return jsonify(represented_quantity_to_cordra_content(data))
 
-    qo = session.get(
-        QuantityObject,
-        {
-            "scale_id": scale_id,
-            "aspect_id": aspect_id,
-        }
+
+@bp.route("/api/quantities/", methods=["GET"])
+def api_quantities():
+    """List M-Layer quantities (see _page for query parameters)."""
+    stmt = (
+        select(Quantity)
+        .options(selectinload(Quantity.aspects), selectinload(Quantity.represented_quantities))
+        .order_by(Quantity.id)
     )
+    return _page(stmt, Quantity, quantities_schema)
 
-    if qo is None:
+
+def _quantity_or_404(quantity_id):
+    quantity = get_session().get(Quantity, quantity_id)
+    if quantity is None:
         abort(404)
+    return quantity
 
-    data = quantityobject_schema.dump(qo)
-    cordra_content = quantity_object_to_cordra_content(data)
 
-    return jsonify(cordra_content)
+@bp.route("/api/quantity/<string:quantity_id>/", methods=["GET"])
+def api_quantity(quantity_id):
+    return quantity_schema.dump(_quantity_or_404(quantity_id))
+
+
+@bp.route("/api/quantity/<string:quantity_id>/cordra-content/", methods=["GET"])
+def api_quantity_cordra_content(quantity_id):
+    data = quantity_schema.dump(_quantity_or_404(quantity_id))
+    return jsonify(quantity_to_cordra_content(data))
 
 
 @bp.route("/api/aspect/<string:aspect_id>/")

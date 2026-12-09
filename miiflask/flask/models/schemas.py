@@ -31,15 +31,13 @@ import ast
 import json
 
 from miiflask.flask.models.mlayer import (
-        Prefix,
         Unit,
         System,
         Dimension,
         Scale,
         Aspect,
+        Quantity,
         Transform,
-        Conversion,
-        QuantityObject,
         Reference
         )
 
@@ -66,7 +64,58 @@ from miiflask.flask.models.kcdb import (
 
 
 
-class QuantityObjectSchema(Schema):
+def _quantity_ref(quantity):
+    """Compact reference to a Quantity, used inside other objects."""
+    return {
+        "id": quantity.id,
+        "name": quantity.name,
+        "symbol": quantity.symbol,
+        "cordra_id": quantity.cordra_id,
+    }
+
+
+class QuantitySchema(Schema):
+    """M-Layer quantity with its aspects and the aspect-scale pairs that can express it."""
+
+    id = fields.String()
+    ml_name = fields.String(allow_none=True)
+    name = fields.String()
+    symbol = fields.String(allow_none=True)
+    alternative_names = fields.Method("get_alternative_names")
+    alternative_symbols = fields.Method("get_alternative_symbols")
+    sources = fields.Method("get_sources")
+    cordra_id = fields.String(allow_none=True)
+    aspects = fields.Method("get_aspects")
+    represented_quantities = fields.Method("get_represented_quantities")
+
+    def get_alternative_names(self, obj):
+        return list(obj.alternative_names or [])
+
+    def get_alternative_symbols(self, obj):
+        return list(obj.alternative_symbols or [])
+
+    def get_sources(self, obj):
+        return list(obj.sources or [])
+
+    def get_aspects(self, obj):
+        return [{"id": a.id, "name": a.name, "symbol": a.symbol} for a in obj.aspects]
+
+    def get_represented_quantities(self, obj):
+        return [
+            {
+                "aspect_id": rq.aspect_id,
+                "scale_id": rq.scale_id,
+                "natural_id": rq.natural_id,
+                "name": rq.display_name,
+                "cordra_id": rq.cordra_id,
+            }
+            for rq in obj.represented_quantities
+        ]
+
+
+class RepresentedQuantitySchema(Schema):
+    """Aspect-scale pair, flattened for the JSON API and the Cordra serializer."""
+
     scale_id = fields.String()
     aspect_id = fields.String()
     cordra_id = fields.String(allow_none=True)
@@ -76,6 +125,9 @@ class QuantityObjectSchema(Schema):
 
     name = fields.Method("get_name")
     symbol = fields.Method("get_symbol")
+    sources = fields.Method("get_sources")
+
+    quantities = fields.Method("get_quantities")
 
     scale_name = fields.Method("get_scale_name")
     scale_symbol = fields.Method("get_scale_symbol")
@@ -83,7 +135,6 @@ class QuantityObjectSchema(Schema):
     
     aspect_name = fields.Method("get_aspect_name")
     aspect_symbol = fields.Method("get_aspect_symbol")
-    aspect_reference = fields.Method("get_aspect_reference")
 
     unit_id = fields.Method("get_unit_id")
     unit_name = fields.Method("get_unit_name")
@@ -99,10 +150,16 @@ class QuantityObjectSchema(Schema):
         return f"{obj.aspect_id}:{obj.scale_id}"
 
     def get_name(self, obj):
-        return obj.quantity_name
+        return obj.display_name
 
     def get_symbol(self, obj):
-        return obj.quantity_symbol
+        return obj.display_symbol
+
+    def get_sources(self, obj):
+        return list(obj.sources or [])
+
+    def get_quantities(self, obj):
+        return [_quantity_ref(q) for q in obj.quantities]
 
     def get_scale_name(self, obj):
         return obj.scale.name if obj.scale else None
@@ -119,9 +176,6 @@ class QuantityObjectSchema(Schema):
     def get_aspect_symbol(self, obj):
         return obj.aspect.symbol if obj.aspect else None
     
-    def get_aspect_reference(self, obj):
-        return obj.aspect.sources if obj.aspect else None
-
     def get_unit_id(self, obj):
         return obj.scale.unit.id if obj.scale and obj.scale.unit else None
 
@@ -143,7 +197,7 @@ class QuantityObjectSchema(Schema):
 
     def get_transforms_to(self, obj):
         """
-        Serialize destination QuantityObjects reachable from this QuantityObject
+        Serialize destination RepresentedQuantities reachable from this one
         by conversion or cast.
 
         The transformation expression is taken from:
@@ -162,25 +216,25 @@ class QuantityObjectSchema(Schema):
             dst_scale = getattr(transformation, "dst_scale", None)
             dst_aspect = getattr(transformation, "dst_aspect", None)
             
-            dst_quantity_object = self._get_destination_quantity_object(
+            dst_represented_quantity = self._get_destination_represented_quantity(
                 transformation
             )
 
-            if dst_quantity_object is not None:
-                dst_name = getattr(dst_quantity_object, "quantity_name", None)
-                dst_symbol = getattr(dst_quantity_object, "quantity_symbol", None)
+            if dst_represented_quantity is not None:
+                dst_name = getattr(dst_represented_quantity, "display_name", None)
+                dst_symbol = getattr(dst_represented_quantity, "display_symbol", None)
             else:
-                dst_name = self._compose_quantity_object_name(
+                dst_name = self._compose_display_name(
                     getattr(transformation, "dst_aspect", None),
                     getattr(transformation, "dst_scale", None),
                 )
-                dst_symbol = self._compose_quantity_object_symbol(
+                dst_symbol = self._compose_display_symbol(
                     getattr(transformation, "dst_aspect", None),
                     getattr(transformation, "dst_scale", None),
                 )
 
             src_symbol = (
-                getattr(obj, "quantity_symbol", None)
+                getattr(obj, "display_symbol", None)
                 or getattr(obj, "symbol", None)
                 or "x"
             )
@@ -195,6 +249,7 @@ class QuantityObjectSchema(Schema):
                          "aspect_id": dst_aspect_id,
                          "scale_id": dst_scale_id,
                         },
+                    "cordra_id": getattr(dst_represented_quantity, "cordra_id", None),
 
                     "kind": getattr(transformation, "kind", None),
                     "is_cast": getattr(transformation, "is_cast", None),
@@ -270,12 +325,12 @@ class QuantityObjectSchema(Schema):
         return parameters
 
 
-    def _get_destination_quantity_object(self, transformation):
+    def _get_destination_represented_quantity(self, transformation):
         """
-        Resolve the destination QuantityObject from the destination scale's
-        scale_aspect_associations relationship.
+        Resolve the destination RepresentedQuantity from the destination scale's
+        represented_quantities relationship.
 
-        There is no direct dst_quantity_object relationship in the model, so
+        There is no direct destination relationship in the model, so
         we resolve by matching the destination aspect_id and scale_id pair.
         """
 
@@ -287,14 +342,14 @@ class QuantityObjectSchema(Schema):
         dst_aspect_id = getattr(transformation, "dst_aspect_id", None)
         dst_scale_id = getattr(transformation, "dst_scale_id", None)
 
-        for quantity_object in (
-            getattr(dst_scale, "scale_aspect_associations", []) or []
+        for represented_quantity in (
+            getattr(dst_scale, "represented_quantities", []) or []
         ):
             if (
-                getattr(quantity_object, "aspect_id", None) == dst_aspect_id
-                and getattr(quantity_object, "scale_id", None) == dst_scale_id
+                getattr(represented_quantity, "aspect_id", None) == dst_aspect_id
+                and getattr(represented_quantity, "scale_id", None) == dst_scale_id
             ):
-                return quantity_object
+                return represented_quantity
 
         return None
 
@@ -352,9 +407,9 @@ class QuantityObjectSchema(Schema):
 
             return relation
     
-    def _compose_quantity_object_name(self, aspect, scale):
+    def _compose_display_name(self, aspect, scale):
         """
-        Fallback name construction if the destination QuantityObject association
+        Fallback name construction if the destination RepresentedQuantity
         was not loaded.
         """
 
@@ -378,9 +433,9 @@ class QuantityObjectSchema(Schema):
 
         return None
 
-    def _compose_quantity_object_symbol(self, aspect, scale):
+    def _compose_display_symbol(self, aspect, scale):
         """
-        Fallback symbol construction if the destination QuantityObject association
+        Fallback symbol construction if the destination RepresentedQuantity
         was not loaded.
         """
 
@@ -403,14 +458,6 @@ class QuantityObjectSchema(Schema):
             return unit_symbol
 
         return None
-
-class PrefixSchema(SQLAlchemyAutoSchema):
-
-    class Meta:
-        model = Prefix
-        load_instance = True
-        ordered = True
-
 
 class UnitSchema(SQLAlchemyAutoSchema):
 
@@ -461,7 +508,6 @@ class ReferenceSchema(SQLAlchemyAutoSchema):
 
 class ScaleSchema(SQLAlchemyAutoSchema):
     #unit = Nested(UnitSchema)
-    prefix = Nested(PrefixSchema)
     system_dimensions = Nested(lambda:DimensionSchema(only=("id","exponents","formal_system.id")))
     # root_scale = Nested(ScaleSchema)
 
@@ -474,6 +520,10 @@ class ScaleSchema(SQLAlchemyAutoSchema):
 
 class AspectSchema(SQLAlchemyAutoSchema):
     scales = Nested(ScaleSchema, many=True)
+    quantities = fields.Method("get_quantities")
+
+    def get_quantities(self, obj):
+        return [_quantity_ref(q) for q in obj.quantities]
 
     class Meta:
         model = Aspect
@@ -485,19 +535,6 @@ class AspectSchema(SQLAlchemyAutoSchema):
 class TransformSchema(SQLAlchemyAutoSchema):
     class Meta:
         model = Transform
-        include_relationships = True
-        load_instance = True
-        ordered = True
-
-
-class ConversionSchema(SQLAlchemyAutoSchema):
-    src_scale = Nested(ScaleSchema)
-    dst_scale = Nested(ScaleSchema)
-    aspect = Nested(AspectSchema)
-    transform = Nested(TransformSchema)
-
-    class Meta:
-        model = Conversion
         include_relationships = True
         load_instance = True
         ordered = True
@@ -543,16 +580,6 @@ class MeasurandTaxonSchema(SQLAlchemyAutoSchema):
     aspect = Nested(AspectSchema(only=("name", "id",)))
     discipline = Nested(DisciplineSchema(only=("label",)))
 
-
-class QuantityObjectSchema_v1(SQLAlchemyAutoSchema):
-    scale = Nested(ScaleSchema)
-    aspect = Nested(AspectSchema)
-
-    class Meta:
-        model = QuantityObject
-        include_relationships = True
-        load_instance = True
-        ordered = True
 
 #class TaxonSchema(SQLAlchemyAutoSchema#):
 #    class Meta:

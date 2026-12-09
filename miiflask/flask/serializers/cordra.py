@@ -23,7 +23,9 @@ import re
 from typing import Any
 from urllib.parse import urlsplit
 
-CORDRA_SCHEMA_VERSION = "1.0.0"
+# 2.0.0: Quantity objects (M-Layer v5.114 quantities); RepresentedQuantity
+# links its quantities and drops aspect sources (now on Quantity).
+CORDRA_SCHEMA_VERSION = "2.0.0"
 MLAYER_SOURCE_SYSTEM = "mlayer"
 REPRESENTED_QUANTITY_CONTEXT = {
     "@vocab": "https://example.org/mlayer/represented-quantity#",
@@ -33,6 +35,8 @@ REPRESENTED_QUANTITY_CONTEXT = {
     "scale": "https://example.org/mlayer/scale/",
     "unit": "https://example.org/mlayer/unit/",
     "system": "https://example.org/mlayer/system/",
+    "quantities": {"@id": "https://example.org/mlayer/quantities", "@type": "@id"},
+    "represented_quantities": {"@id": "https://example.org/mlayer/representedQuantities", "@type": "@id"},
     "transforms_to": {"@id": "https://example.org/mlayer/transformsTo", "@type": "@id"},
 }
 
@@ -107,29 +111,30 @@ def normalize_transforms_to(transforms_to: Any) -> list[dict[str, Any]]:
     )
 
 
-def quantity_object_to_cordra_content(data: dict[str, Any]) -> dict[str, Any]:
+def _quantity_link(quantity: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": quantity.get("id"),
+        "name": quantity.get("name"),
+        "symbol": quantity.get("symbol"),
+        "cordra_id": quantity.get("cordra_id"),
+    }
+
+
+def represented_quantity_to_cordra_content(data: dict[str, Any]) -> dict[str, Any]:
     """
-    Map a flattened QuantityObjectSchema-style dictionary to the Cordra
-    MlayerQuantityObject content model.
+    Map a RepresentedQuantitySchema dictionary (an aspect-scale pair) to the
+    Cordra RepresentedQuantity content model.
 
-    Expected input resembles the current mlayer API serialization:
-
-        {
-            "aspect_id": "AS2",
-            "scale_id": "SC1",
-            "name": "mass ratio kilogram",
-            ...
-        }
-
-    Output is Cordra-ready object content. The external synchronization
-    application can send this dictionary to Cordra as the object content.
+    Relations:
+      quantities     -- Quantity objects associated with the pair's aspect
+                        (id, name, symbol, and cordra_id once published);
+      transforms_to  -- other RepresentedQuantities reachable by a conversion
+                        or cast (aspect_id/scale_id, and cordra_id once published).
     """
     aspect_id = data.get("aspect_id")
     scale_id = data.get("scale_id")
 
     natural_id = data.get("natural_id") or f"{aspect_id}:{scale_id}"
-    aspect_sources = split_references_and_sources(data.get("aspect_reference"))
-    unit_sources = split_references_and_sources(data.get("unit_reference"))
 
     return {
         "schema_version": CORDRA_SCHEMA_VERSION,
@@ -141,16 +146,14 @@ def quantity_object_to_cordra_content(data: dict[str, Any]) -> dict[str, Any]:
             "source_system": MLAYER_SOURCE_SYSTEM,
             "source_endpoint": f"/api/represented_quantity/{aspect_id}/{scale_id}/",
         },
-        "quantity": {
-            "name": data.get("name"),
-            "symbol": data.get("symbol"),
-            "sources": data.get("sources"),
-        },
+        "name": data.get("name"),
+        "symbol": data.get("symbol"),
+        "sources": split_references_and_sources(data.get("sources")),
+        "quantities": [_quantity_link(q) for q in data.get("quantities") or []],
         "aspect": {
             "id": aspect_id,
             "name": data.get("aspect_name"),
             "symbol": data.get("aspect_symbol"),
-            "sources": aspect_sources,
         },
         "scale": {
             "id": scale_id,
@@ -162,13 +165,58 @@ def quantity_object_to_cordra_content(data: dict[str, Any]) -> dict[str, Any]:
             "id": data.get("unit_id"),
             "name": data.get("unit_name"),
             "symbol": data.get("unit_symbol"),
-            "sources": unit_sources,
+            "sources": split_references_and_sources(data.get("unit_reference")),
         },
         "system": {
             "symbol": data.get("system"),
             "dimensions": data.get("dimensions"),
         },
         "transforms_to": normalize_transforms_to(data.get("transforms_to")),
+    }
+
+
+def quantity_to_cordra_content(data: dict[str, Any]) -> dict[str, Any]:
+    """
+    Map a QuantitySchema dictionary (an M-Layer quantity) to the Cordra
+    Quantity content model.
+
+    Relations:
+      aspects                 -- M-Layer aspects associated with the quantity;
+      represented_quantities  -- aspect-scale pairs whose aspect is one of them
+                                 (aspect_id/scale_id, and cordra_id once published).
+    """
+    quantity_id = data.get("id")
+
+    return {
+        "schema_version": CORDRA_SCHEMA_VERSION,
+        "object_type": "Quantity",
+        "mlayer": {
+            "id": quantity_id,
+            "source_system": MLAYER_SOURCE_SYSTEM,
+            "source_endpoint": f"/api/quantity/{quantity_id}/",
+        },
+        "name": data.get("name"),
+        "symbol": data.get("symbol"),
+        "alternative_names": list(data.get("alternative_names") or []),
+        "alternative_symbols": list(data.get("alternative_symbols") or []),
+        "sources": split_references_and_sources(data.get("sources")),
+        "aspects": [
+            {"id": a.get("id"), "name": a.get("name"), "symbol": a.get("symbol")}
+            for a in data.get("aspects") or []
+        ],
+        "represented_quantities": sorted(
+            (
+                {
+                    "natural_id": rq.get("natural_id") or f"{rq.get('aspect_id')}:{rq.get('scale_id')}",
+                    "aspect_id": rq.get("aspect_id"),
+                    "scale_id": rq.get("scale_id"),
+                    "name": rq.get("name"),
+                    "cordra_id": rq.get("cordra_id"),
+                }
+                for rq in data.get("represented_quantities") or []
+            ),
+            key=lambda item: (item["aspect_id"] or "", item["scale_id"] or ""),
+        ),
     }
 
 
@@ -198,34 +246,21 @@ def split_references_and_sources(
     value: Any,
 ) -> list[str] | None:
     """
-    Separate aspect references into URI references and textual sources.
+    Normalise sources into a list: URI references first, then textual
+    citations (duplicates removed); None when there are none.
 
     Examples:
 
-        "https://example.org/a, https://example.org/b"
-
-    becomes:
-
-        (
-            ["https://example.org/a", "https://example.org/b"],
-            None,
-        )
-
-    and:
-
+        ["A textual citation", "https://example.org/a"]
+            -> ["https://example.org/a", "A textual citation"]
         "https://example.org/a, A textual publication citation"
+            -> ["https://example.org/a", "A textual publication citation"]
+        [] or None -> None
 
-    becomes:
-
-        (
-            ["https://example.org/a"],
-            ["A textual publication citation"],
-        )
-
-    A list or tuple is also accepted.
+    A single string or a list/tuple of strings is accepted.
     """
     if value is None:
-        return None, None
+        return None
 
     values = value if isinstance(value, (list, tuple)) else [value]
 
