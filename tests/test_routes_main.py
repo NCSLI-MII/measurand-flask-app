@@ -35,7 +35,8 @@ class MainRoutesTest(unittest.TestCase):
 
     def test_list_pages(self):
         cases = {
-            "/mlayer/quantities/": ["mass in kilogram", "length (ordinal)"],
+            "/mlayer/represented-quantities/": ["mass in kilogram", "length (ordinal)"],
+            "/mlayer/quantities/": ["conventional mass", "weight"],
             "/mlayer/scales/": ["kilogram ratio", "unitless ordinal"],
             "/mlayer/aspects/": ["mass", "length"],
             "/taxonomy/": ["Measure.Mass", "Source.Unspecified"],
@@ -53,10 +54,17 @@ class MainRoutesTest(unittest.TestCase):
             with self.subTest(area=area):
                 self.assertIn("CMCs 0", self.text(f"/kcdbcmcs/{area}/"))
 
-    def test_aspect_sources_are_linked_and_escaped(self):
+    def test_quantity_sources_are_linked_and_escaped(self):
+        for url in ("/mlayer/quantities/", "/quantity/QU87"):
+            with self.subTest(url=url):
+                page = self.text(url)
+                self.assertIn('<a href="https://si-digital-framework.org/quantities/MASS">', page)
+                self.assertIn("ISO 80000-4 &lt;item 4-1&gt;", page)
+
+    def test_aspects_list_quantities(self):
         page = self.text("/mlayer/aspects/")
-        self.assertIn('<a href="https://si-digital-framework.org/quantities/MASS">', page)
-        self.assertIn("ISO 80000-4 &lt;item 4-1&gt;", page)
+        self.assertIn('href="/quantity/QU87"', page)
+        self.assertIn('href="/quantity/QU900"', page)
 
     # -- details -------------------------------------------------------------
 
@@ -65,7 +73,8 @@ class MainRoutesTest(unittest.TestCase):
             "/aspect/AS2": "mass",
             "/scale/SC1/": "kilogram",
             "/unit/UN1/": "kilogram",
-            "/quantity-object/AS2/SC1": "mass in kilogram",
+            "/represented-quantity/AS2/SC1": "mass in kilogram",
+            "/quantity/QU87": "mass in gram",
             "/measurand/MeasureMass/": "Measure.Mass",
         }
         for url, expected in cases.items():
@@ -88,14 +97,26 @@ class MainRoutesTest(unittest.TestCase):
 
     def test_scale_without_unit(self):
         self.text(f"/scale/{SCALE_WITHOUT_UNIT}/")
-        self.text(f"/quantity-object/AS3/{SCALE_WITHOUT_UNIT}")
+        self.text(f"/represented-quantity/AS3/{SCALE_WITHOUT_UNIT}")
 
-    def test_quantity_object_with_conversion_to_missing_quantity_object(self):
-        # SC1 -> (AS3, SC1) has no QuantityObject; the page must still render.
-        self.assertIn("mass in gram", self.text("/quantity-object/AS2/SC1"))
+    def test_represented_quantity_with_conversion_to_missing_pair(self):
+        # SC1 -> (AS3, SC1) is not an aspect-scale pair; the page must still render.
+        self.assertIn("mass in gram", self.text("/represented-quantity/AS2/SC1"))
+
+    def test_represented_quantity_links_quantities(self):
+        page = self.text("/represented-quantity/AS2/SC1")
+        self.assertIn('href="/quantity/QU87"', page)
+        self.assertIn("none", self.text(f"/represented-quantity/AS3/{SCALE_WITHOUT_UNIT}"))
+
+    def test_quantity_lists_aspects_and_represented_quantities(self):
+        page = self.text("/quantity/QU900")
+        self.assertIn('href="/aspect/AS2"', page)
+        self.assertIn('href="/represented-quantity/AS2/SC1"', page)
+        self.assertIn('href="/represented-quantity/AS2/SC2"', page)
 
     def test_unknown_ids_return_404_page(self):
-        for url in ("/aspect/AS999", "/scale/SC999/", "/unit/UN999/", "/quantity-object/AS2/SC999",
+        for url in ("/aspect/AS999", "/scale/SC999/", "/unit/UN999/", "/represented-quantity/AS2/SC999",
+                    "/quantity/QU999",
                     "/measurand/Nope/", "/measurand/Nope/export/xml", "/measurand/Nope/json",
                     "/kcdbcmc/999/export/json", "/kcdbcmc/abc/export/json", "/no/such/page"):
             with self.subTest(url=url):

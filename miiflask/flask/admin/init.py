@@ -45,8 +45,8 @@ from miiflask.flask.models.mlayer import (
         Transform,
         Dimension,
         System,
-        Prefix,
-        QuantityObject
+        Quantity,
+        RepresentedQuantity
         )
 
 from miiflask.flask.admin.views import (
@@ -59,7 +59,8 @@ from miiflask.flask.admin.views import (
         ScaleView,
         UnitView,
         ConversionCastView,
-        QuantityObjectView,
+        RepresentedQuantityView,
+        QuantityView,
         DimensionView,
         KcdbBranchView
         )
@@ -77,10 +78,8 @@ def init_admin(app):
     admin.add_view(AspectView(Aspect, session, category="Mlayer"))
     admin.add_view(ScaleView(Scale, session, category="Mlayer"))
     admin.add_view(UnitView(Unit, session, category="Mlayer"))
-    admin.add_view(QuantityObjectView(QuantityObject, session, category="Mlayer"))
-    admin.add_view(MyModelView(Prefix, session, category="Mlayer"))
-    #admin.add_view(CastConversionView(Conversion, session, category="Mlayer"))
-    #admin.add_view(CastConversionView(Cast, session, category="Mlayer"))
+    admin.add_view(QuantityView(Quantity, session, category="Mlayer"))
+    admin.add_view(RepresentedQuantityView(RepresentedQuantity, session, category="Mlayer"))
     admin.add_view(
             ConversionCastView(
                 ConversionCast,

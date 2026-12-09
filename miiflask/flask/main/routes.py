@@ -27,14 +27,14 @@ from miiflask.flask.models.mlayer import (
         Aspect,
         Scale,
         Unit,
-        Conversion,
-        Cast,
         ConversionCast,
         Transform,
-        Prefix,
         Dimension,
         System,
-        QuantityObject,
+        Quantity,
+        AspectQuantity,
+        RepresentedQuantity,
+        Reference,
         )
 
 from miiflask.flask.models.taxonomy import (
@@ -57,7 +57,7 @@ from miiflask.utils.model_visualizer import (
     visualize_model_instance
     )
 
-from miiflask.mappers.taxonomy_mapper_v2 import TaxonomyMapper
+from miiflask.mappers.taxonomy_mapper import TaxonomyMapper
 
 cmc_schema = KcdbCmcSchema()
 
@@ -112,7 +112,7 @@ def index():
     measurands = session.scalars(select(MeasurandTaxon)).all()
     aspects = session.scalars(select(Aspect)).all()
     scales = session.scalars(select(Scale)).all()
-    statement = select(QuantityObject).order_by(QuantityObject.quantity_name)
+    statement = select(RepresentedQuantity).order_by(RepresentedQuantity.display_name)
     quantities = get_session().scalars(statement).all() 
     return render_template(
         "index.html",
@@ -125,9 +125,22 @@ def index():
 
 @bp.route("/mlayer/quantities/")
 def quantities():
-    statement = select(QuantityObject).order_by(QuantityObject.quantity_name)
-    quantities = get_session().scalars(statement).all() 
+    statement = select(Quantity).order_by(Quantity.name)
+    quantities = get_session().scalars(statement).all()
+    return render_template("quantities.html", quantities=quantities)
+
+
+@bp.route("/mlayer/represented-quantities/")
+def represented_quantities():
+    statement = select(RepresentedQuantity).order_by(RepresentedQuantity.display_name)
+    quantities = get_session().scalars(statement).all()
     return render_template("represented_quantities.html", quantities=quantities)
+
+
+@bp.route("/quantity/<string:quantity_id>")
+def quantity(quantity_id):
+    quantity = get_or_404(Quantity, quantity_id)
+    return render_template("quantity.html", quantity=quantity)
 
 
 @bp.route("/mlayer/scales/")
@@ -742,11 +755,11 @@ def aspect(aspect_id):
 #    return render_template("scale.html", scale=obj, graph=graph)
 
 
-@bp.route("/quantity-object/<string:aspect_id>/<string:scale_id>")
-def quantity_object_detail(aspect_id, scale_id):
+@bp.route("/represented-quantity/<string:aspect_id>/<string:scale_id>")
+def represented_quantity_detail(aspect_id, scale_id):
     session = get_session() 
     qo = session.get(
-        QuantityObject,
+        RepresentedQuantity,
         {
             "scale_id": scale_id,
             "aspect_id": aspect_id,
@@ -765,7 +778,7 @@ def quantity_object_detail(aspect_id, scale_id):
 
     dot.node(
         qo_node,
-        label=f"{qo.quantity_name}",
+        label=f"{qo.display_name}",
         shape="ellipse",
         style="filled",
         fillcolor="#C8E6C9",
@@ -812,11 +825,29 @@ def quantity_object_detail(aspect_id, scale_id):
             #label="has aspect",
             color="#1E88E5"
         )
+    # ---- QUANTITIES (through the aspect) ----
+    for quantity in qo.quantities:
+        quantity_node = f"quantity_{quantity.id}"
+        dot.node(
+            quantity_node,
+            label=quantity.name,
+            shape="box",
+            style="filled,rounded",
+            fillcolor="#FFF9C4",
+            URL=url_for("main.quantity", quantity_id=quantity.id),
+            tooltip=f"Quantity: {quantity.name}"
+        )
+        dot.edge(
+            quantity_node,
+            qo_node,
+            style="dotted",
+            color="#F9A825"
+        )
     # ---- CONVERSIONS ----
     for target in qo.transformations:
         
         dst_qo = session.get(
-            QuantityObject,
+            RepresentedQuantity,
             {
                 "scale_id": target.dst_scale_id,
                 "aspect_id": target.dst_aspect_id,
@@ -827,12 +858,12 @@ def quantity_object_detail(aspect_id, scale_id):
         target_node = f"qo_{dst_qo.aspect_id}_{dst_qo.scale_id}"
         dot.node(
             target_node,
-            label=f"{dst_qo.quantity_name}",
+            label=f"{dst_qo.display_name}",
             shape="ellipse",
             style="filled",
             fillcolor="#E1BEE7",
-            URL=url_for("main.quantity_object_detail", aspect_id=dst_qo.aspect_id, scale_id=dst_qo.scale_id),
-            tooltip=f"Transforms to: {dst_qo.name}"
+            URL=url_for("main.represented_quantity_detail", aspect_id=dst_qo.aspect_id, scale_id=dst_qo.scale_id),
+            tooltip=f"Transforms to: {dst_qo.display_name}"
         )
 
         dot.edge(
@@ -842,7 +873,7 @@ def quantity_object_detail(aspect_id, scale_id):
             style="dashed",
             color="#8E24AA"
         )
-    return render_template("quantity_object_detail.html", quantity_object=qo, graph=dot.source)
+    return render_template("represented_quantity_detail.html", represented_quantity=qo, graph=dot.source)
 
 @bp.route("/scale/<string:scale_id>/")
 def scale(scale_id):
@@ -1052,13 +1083,13 @@ def unit(unit_id):
 
 @bp.route("/model/mii")
 def modelMII():
-    models = [Scale, Aspect, Conversion, Transform, MeasurandTaxon, Parameter, Discipline, KcdbCmc, QuantityObject]
-    excludes = ['Prefix',
-                'Unit',
+    models = [Scale, Aspect, Quantity, ConversionCast, Transform, MeasurandTaxon, Parameter, Discipline, KcdbCmc,
+              RepresentedQuantity]
+    excludes = ['Unit',
                 'Dimension',
+                'Reference',
                 'Taxon',
                 'ClassifierTag',
-                'Cast',
                 'Measurand',
                 'KcdbArea',
                 'KcdbBranch',
@@ -1074,8 +1105,8 @@ def modelMII():
 
 @bp.route("/model/mlayer/quantity")
 def modelQuantity():
-    models = [QuantityObject, Aspect, Scale, Unit, Dimension, System]
-    excludes = ['Conversion', 'Cast']
+    models = [RepresentedQuantity, Aspect, Quantity, AspectQuantity, Scale, Unit, Dimension, System]
+    excludes = ['ConversionCast', 'Reference']
     detail = "core"
     graph = generate_data_model_diagram(models, excludes, detail)
     return render_template("diagram.html", graph=graph)
@@ -1083,8 +1114,8 @@ def modelQuantity():
 
 @bp.route("/model/mlayer/quantity_extd")
 def modelQuantityExtd():
-    models = [QuantityObject, Aspect, Scale, Unit, Dimension, System]
-    excludes = ['Conversion', 'Cast']
+    models = [RepresentedQuantity, Aspect, Quantity, AspectQuantity, Scale, Unit, Dimension, System]
+    excludes = ['ConversionCast', 'Reference']
     detail = "extd"
     graph = generate_data_model_diagram(models, excludes, detail)
     return render_template("diagram.html", graph=graph)
@@ -1092,32 +1123,31 @@ def modelQuantityExtd():
 
 @bp.route("/model/mlayer/scale")
 def modelMlayerScale():
-    models = [Scale, Unit, Prefix, Dimension, System, QuantityObject]
-    excludes = ['Aspect', 'Conversion', 'Cast']
+    models = [Scale, Unit, Reference, Dimension, System, RepresentedQuantity]
+    excludes = ['Aspect', 'ConversionCast']
     graph = generate_data_model_diagram(models, excludes)
     return render_template("diagram.html", graph=graph)
 
 
 @bp.route("/model/mlayer/conversion")
 def modelMlayerConversion():
-    models = [Conversion, Aspect, Scale, Transform, QuantityObject]
-    excludes = ['Prefix', 'Unit', 'Dimension', 'Cast']
+    """Conversions and casts (one ConversionCast table, ``is_cast`` tells them apart)."""
+    models = [ConversionCast, Aspect, Scale, Transform, RepresentedQuantity]
+    excludes = ['Unit', 'Dimension', 'Reference', 'Quantity']
     graph = generate_data_model_diagram(models, excludes=excludes)
     return render_template("diagram.html", graph=graph)
 
 
 @bp.route("/model/mlayer/cast")
 def modelMlayerCast():
-    models = [Cast, Aspect, Scale, Transform, QuantityObject]
-    excludes = ['Prefix', 'Unit', 'Dimension', 'Conversion']
-    graph = generate_data_model_diagram(models, excludes=excludes)
-    return render_template("diagram.html", graph=graph)
+    """Same table as /model/mlayer/conversion; kept so existing links work."""
+    return modelMlayerConversion()
 
 
 @bp.route("/model/taxonomy/measurand")
 def modelTaxonomyMeasurand():
     models = [MeasurandTaxon, Parameter, Aspect, Discipline]
-    excludes = ['KcdbCmc','Prefix', 'Unit', 'Dimension', 'Conversion', 'Cast', 'Measurand']
+    excludes = ['KcdbCmc', 'Unit', 'Dimension', 'ConversionCast', 'Measurand']
     graph = generate_data_model_diagram(models, excludes=excludes)
     return render_template("diagram.html", graph=graph)
 

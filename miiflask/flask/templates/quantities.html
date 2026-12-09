@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+
+{% block title %}Quantities{% endblock %}
+
+{% block content %}
+<h1 class="title">Quantities</h1>
+<p>Conventional quantities from the M-Layer, with the aspects whose scales can express them.</p>
+<div class="content">
+    <input
+        type="text"
+        id="quantitySearch"
+        class="form-control"
+        placeholder="Search quantities..."
+        style="margin-bottom: 1rem;"
+    >
+    <table class="table" id="quantityTable">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Symbol</th>
+                <th>Alternative names</th>
+                <th>Aspects</th>
+                <th>Sources</th>
+                <th>Details</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for q in quantities %}
+            <tr>
+                <td>{{ q.name }}</td>
+                <td>{{ q.symbol or '' }}</td>
+                <td>{{ (q.alternative_names or []) | join(', ') }}</td>
+                <td>{% for a in q.aspects %}<a href="{{ url_for('main.aspect', aspect_id=a.id) }}">{{ a.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</td>
+                <td>{{ q.sources | linkify }}</td>
+                <td><a href="{{ url_for('main.quantity', quantity_id=q.id) }}">Details</a></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const searchInput = document.getElementById("quantitySearch");
+    const rows = document.querySelectorAll("#quantityTable tbody tr");
+
+    searchInput.addEventListener("keyup", function () {
+        const query = searchInput.value.toLowerCase().trim();
+        rows.forEach(function (row) {
+            row.style.display = row.textContent.toLowerCase().includes(query) ? "" : "none";
+        });
+    });
+});
+</script>
+{% endblock %}

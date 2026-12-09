@@ -371,10 +371,12 @@ def getDescription(cls, obj):
     print(cls, str(obj))
     if cls == 'Scale':
         return f'{obj.scale_type} scale {obj.unit.name}', url_for('main.scale', scale_id=obj.id)
-    if cls == 'Conversion':
-        return f'to {obj.dst_scale.scale_type} scale {obj.dst_scale.unit.name}', None
+    if cls == 'ConversionCast':
+        return f'{obj.kind} to {obj.dst_scale.scale_type} scale {obj.dst_scale.unit_label}', None
     if cls == 'Aspect':
         return str(obj), url_for('main.aspect', aspect_id=obj.id)
+    if cls == 'Quantity':
+        return str(obj), url_for('main.quantity', quantity_id=obj.id)
     if cls == 'Dimension':
         dim = ['M', 'L', 'T', 'I', greek_alphabet_unicode['Theta'], 'N', 'J']
         dimQ = ''.join([m+superscript_integers_unicode[str(n)] for m, n in zip(dim, json.loads(obj.exponents))])

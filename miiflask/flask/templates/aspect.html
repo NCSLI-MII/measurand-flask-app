@@ -7,6 +7,9 @@
             <a href="{{ url_for('api.api_aspect', aspect_id=aspect.id) }}">JSON</a></td></br>
             <b>Identifier: </b> {{ aspect.id }} </br>
             <b>Name: </b> {{ aspect.name }} </br>
+            <b>Quantities: </b>
+            {% for q in aspect.quantities %}<a href="{{ url_for('main.quantity', quantity_id=q.id) }}">{{ q.id }}: {{ q.name }}</a>{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}
+            </br>
             <b>Associated Scales: </b></br>
             {% for scale in aspect.scales %}
             <a href="{{ url_for('main.scale', scale_id=scale.id) }}">{{ scale.id }}: {{ scale.scale_type }} scale, {{ scale.unit_label }}</a></br>

@@ -50,7 +50,6 @@ from miiflask.flask.models.mlayer import (
         Aspect,
         Scale,
         Unit,
-        Prefix,
         Dimension,
         ConversionCast,
         Transform,
@@ -448,7 +447,7 @@ class ScaleView(ModelView):
                       .format(url, model.system_dimensions.id))
     
     def _find_quantity(self, scale, aspect_id):
-        for assoc in scale.scale_aspect_associations:
+        for assoc in scale.represented_quantities:
             if assoc.aspect.id == aspect_id:
                 return assoc
         return None
@@ -470,14 +469,14 @@ class ScaleView(ModelView):
             dst_qo = view._find_quantity(s.dst_scale, s.dst_aspect.id)
 
             src_label = (
-                src_qo.quantity_name
-                if src_qo is not None and src_qo.quantity_name
+                src_qo.display_name
+                if src_qo is not None and src_qo.display_name
                 else s.src_scale.ml_name
             )
 
             dst_label = (
-                dst_qo.quantity_name
-                if dst_qo is not None and dst_qo.quantity_name
+                dst_qo.display_name
+                if dst_qo is not None and dst_qo.display_name
                 else s.dst_scale.ml_name
             )
 
@@ -555,7 +554,6 @@ class ScaleView(ModelView):
     column_formatters = {
             'id': _id_formatter,
             'unit': _link_formatter,
-            'prefix': _link_formatter,
             'root_scale_id': _root_link_formatter,
             'conversions': _cnv_link_formatter,
             'casts': _cast_link_formatter,
@@ -568,10 +566,9 @@ class ScaleView(ModelView):
                            'scale_type',
                            "unit",
                            'root_scale_id',
-                           'prefix',
                            "in_point_reference",
                            "bi_point_l_reference",
-                           "bi_point_u_reference",
+                           "bi_point_h_reference",
                            "system_dimensions",
                            "is_systematic",
                            "is_special",
@@ -706,7 +703,7 @@ class ConversionCastView(MyModelView):
             }
 
 
-class QuantityObjectView(MyModelView):
+class RepresentedQuantityView(MyModelView):
 
     def _aspect_link_formatter(view, context, model, name):
         field = getattr(model, name)
@@ -742,7 +739,7 @@ class QuantityObjectView(MyModelView):
         if scale is None:
             return None
 
-        for q in scale.scale_aspect_associations:
+        for q in scale.represented_quantities:
             if q.aspect_id == aspect_id:
                 return q
 
@@ -753,7 +750,7 @@ class QuantityObjectView(MyModelView):
         Preserve the old admin-link identifier format used before Conversion and
         Cast were merged into ConversionCast.
 
-        Old Scale/QuantityObject admin links used:
+        Old Scale/RepresentedQuantity admin links used:
             src_scale_id,dst_scale_id,src_aspect_id,dst_aspect_id
 
         The unified ConversionCast table now has an autoincrementing database id,
@@ -830,10 +827,10 @@ class QuantityObjectView(MyModelView):
             dst_label = None
 
             if src_qo is not None:
-                src_label = src_qo.quantity_name
+                src_label = src_qo.display_name
 
             if dst_qo is not None:
-                dst_label = dst_qo.quantity_name
+                dst_label = dst_qo.display_name
 
             if not src_label and src_scale is not None:
                 src_label = getattr(src_scale, "ml_name", None) or getattr(src_scale, "id", "?")
@@ -878,7 +875,7 @@ class QuantityObjectView(MyModelView):
 
         return Markup(markup)
 
-    column_searchable_list = ["quantity_name"]
+    column_searchable_list = ["display_name"]
 
     column_formatters = {
         "scale": _scale_link_formatter,
@@ -889,21 +886,51 @@ class QuantityObjectView(MyModelView):
     column_list = (
         "scale",
         "aspect",
-        "quantity_name",
+        "display_name",
     )
 
     column_details_list = (
         "scale",
         "aspect",
-        "quantity_name",
+        "display_name",
         "transformations",
     )
+
+
+class QuantityView(MyModelView):
+    """M-Layer quantities: reference data from the M-Layer import, read-only here."""
+
+    can_create = False
+    can_edit = False
+    can_delete = False
+
+    def _aspects_formatter(view, context, model, name):
+        urls = []
+        for a in model.aspects:
+            url = url_for('aspect.details_view', id=a.id)
+            urls.append('<a href="{}">{}: {}</a>'.format(url, a.id, a.name))
+        return Markup('<br/>'.join(urls))
+
+    def _list_formatter(view, context, model, name):
+        return ", ".join(getattr(model, name) or [])
+
+    column_searchable_list = ['id', 'name']
+    column_formatters = {
+        'id': _id_formatter,
+        'sources': _sources_formatter,
+        'aspects': _aspects_formatter,
+        'alternative_names': _list_formatter,
+        'alternative_symbols': _list_formatter,
+    }
+    column_list = ('id', 'name', 'symbol', 'aspects')
+    column_details_list = ('id', 'ml_name', 'name', 'symbol', 'alternative_names', 'alternative_symbols',
+                           'sources', 'aspects', 'cordra_id')
 
 
 class AspectView(MyModelView):
 
     def _find_quantity(self, aspect, scale_id):
-        for assoc in aspect.scale_aspect_associations:
+        for assoc in aspect.represented_quantities:
             if assoc.scale.id == scale_id:
                 return assoc
         return None
@@ -913,7 +940,8 @@ class AspectView(MyModelView):
         for s in model.scales:
             qo = view._find_quantity(model, s.id)
             url = url_for('scale.details_view', id=s.id)
-            urls.append('<a href="{}">{}: {}</a>'.format(url, s.id, qo.quantity_name))
+            label = qo.display_name if qo is not None and qo.display_name else s.unit_label
+            urls.append('<a href="{}">{}: {}</a>'.format(url, s.id, label))
         return Markup(('<br/>').join(urls))
     
 
