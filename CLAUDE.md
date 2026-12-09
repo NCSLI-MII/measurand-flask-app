@@ -56,7 +56,12 @@ changing dependencies: `uv lock`, then
 adds the header comment). `ruff` is a dev dependency with no project config; CI runs it with `--isolated` and
 error-class rules only.
 
-**CI** is one workflow, `.github/workflows/ci.yml`: `lint` (lock/requirements sync, ruff errors, pip-audit),
+`docs/schema.dbml` is generated from the models by `scripts/gen_dbml.sh` (empty SQLite DB via
+`scripts/build_schema_db.py`, introspected by `dbml-tools todbml --normalize`; needs Go and
+`go install github.com/mevdschee/dbml-tools@7d3da4004bfb5eda418cd0275fbfc1c841f5a743`). Regenerate and commit it after
+any model change; CI fails if it drifts.
+
+**CI** is one workflow, `.github/workflows/ci.yml`: `lint` (lock/requirements sync, DBML sync, ruff errors, pip-audit),
 `test` (full suite twice: `uv sync --locked` and `pip install -r requirements.txt`), `docker` (compose build, healthy
 start, page smoke test). `publish-docker.yml` publishes to GHCR. Dependabot bumps action versions weekly.
 

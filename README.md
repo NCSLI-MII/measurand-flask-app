@@ -322,11 +322,27 @@ git push -u origin feature/uv-migration
 
 | Job | What it checks |
 |---|---|
-| Lint and lock checks | `requirements.txt` matches `uv.lock`; `ruff` error-class rules (undefined names, syntax errors); `pip-audit` (reported, not yet blocking) |
+| Lint and lock checks | `requirements.txt` matches `uv.lock`; `docs/schema.dbml` matches the models; `ruff` error-class rules (undefined names, syntax errors); `pip-audit` (reported, not yet blocking) |
 | Tests (uv), Tests (pip) | the full test suite, installed from `uv.lock` and from `requirements.txt` |
 | Docker compose smoke test | the image builds, the container seeds and becomes healthy, and the main pages, a 404 and the disabled `/admin/` respond as expected |
 
 Run the lint locally with `uv run ruff check --isolated --select E9,F63,F7,F82,F811 .`.
+
+### Database schema (DBML)
+
+`docs/schema.dbml` describes the database schema in [DBML](https://dbml.dbdiagram.io/) (paste it into
+dbdiagram.io to view the diagram). It is generated, not edited: `scripts/gen_dbml.sh` builds an empty SQLite
+database from the SQLAlchemy models (`scripts/build_schema_db.py`) and introspects it with
+[dbml-tools](https://github.com/mevdschee/dbml-tools). After changing anything under `miiflask/flask/models/`,
+regenerate and commit it; CI fails otherwise.
+
+```bash
+go install github.com/mevdschee/dbml-tools@7d3da4004bfb5eda418cd0275fbfc1c841f5a743   # once (Go toolchain)
+scripts/gen_dbml.sh                       # writes docs/schema.dbml
+```
+
+SQLite keeps no table or column comments, so the DBML has no notes; descriptions live in the models
+(`comment=`, `doc=`) and in the `/model/...` diagram pages.
 
 `.github/workflows/publish-docker.yml` builds and publishes the image to GHCR on `release/*` branches and `v*` tags (see below). It does not run in pull requests.
 
