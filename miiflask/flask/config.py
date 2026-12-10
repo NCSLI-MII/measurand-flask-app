@@ -25,7 +25,7 @@ class Config:
     # the environment for stable sessions across restarts; otherwise a random
     # key is generated per process.
     SECRET_KEY = os.getenv("SECRET_KEY") or secrets.token_hex(32)
-    VERSION = "0.13.0"
+    VERSION = "0.14.0"
     ENABLE_ADMIN = True
     # Registers the api_writes blueprint (PATCH .../cordra/).
     ENABLE_API_WRITES = False

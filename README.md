@@ -376,7 +376,7 @@ uv run python scripts/taxonomy_quantity_migration.py --write-xml /tmp/MeasurandT
 Python dependencies are not covered by Dependabot. Update them with `uv lock --upgrade` (see Updating above).
 
 ## Creating a release
-Use the following process to create a new application release (example: 0.13.0).
+Use the following process to create a new application release (example: 0.14.0).
 
 1. Ensure all development branches are merged into main.
 2. Create a release branch from main.
@@ -384,7 +384,7 @@ Use the following process to create a new application release (example: 0.13.0).
 ```bash
 git checkout main
 git pull
-git checkout -b release/0.13.0
+git checkout -b release/0.14.0
 ```
 
 3. Set the version in `miiflask/flask/config.py` (`VERSION`) and the same value in `pyproject.toml`, then refresh the lock file:
@@ -404,20 +404,20 @@ FLASK_CONFIG=test uv run python -m unittest discover
 6. Run a clean local initialization into a scratch directory.
 
 ```sh
-uv run sh init.sh /tmp/mii-v0.13.0 --force
+uv run sh init.sh /tmp/mii-v0.14.0 --force
 ```
 
 7. Run the application locally with the production config and smoke test it.
 
 ```bash
-APP_DATA_DIR=/tmp/mii-v0.13.0 FLASK_CONFIG=production uv run gunicorn -w 1 wsgi:application
+APP_DATA_DIR=/tmp/mii-v0.14.0 FLASK_CONFIG=production uv run gunicorn -w 1 wsgi:application
 ```
 
 8. Commit the release changes.
 
 ```sh
 git add miiflask/flask/config.py pyproject.toml uv.lock README.md
-git commit -m "Prepare release 0.13.0"
+git commit -m "Prepare release 0.14.0"
 ```
 
 9. Push the release branch and merge it into main through a pull request (CI runs on it). Pushing a `release/*` branch also publishes a Docker image.
@@ -429,8 +429,8 @@ git commit -m "Prepare release 0.13.0"
 ```sh
 git checkout main
 git pull
-git tag v0.13.0
-git push origin v0.13.0
+git tag v0.14.0
+git push origin v0.14.0
 ```
 
 12. Deploy to Azure and locally.
