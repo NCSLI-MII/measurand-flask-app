@@ -3,7 +3,9 @@ name: CI
 #   lint    lock/requirements consistency, docs/schema.dbml in sync with the models,
 #           error-class lint, dependency audit
 #   test    full unittest suite, installed two ways (uv.lock and the legacy
-#           requirements.txt used by the Ansible deployment)
+#           requirements.txt used by the Ansible deployment), including the
+#           check that docs/mlayer-taxonomy-coverage.* match the pinned data;
+#           the coverage summary is posted to the job summary
 #   docker  build the image, start it with compose, smoke-test the pages
 on:
   pull_request:
@@ -128,6 +130,15 @@ jobs:
 
       - name: Run tests
         run: python -m unittest discover -v
+
+      # M-Layer / taxonomy coverage for the pinned data, generated from this
+      # commit, on the run page. The committed copy (docs/mlayer-taxonomy-coverage.md)
+      # is checked by tests/test_taxonomy_quantity_migration.py.
+      - name: Coverage report (job summary)
+        if: matrix.install == 'uv' && !cancelled()
+        run: |
+          python scripts/taxonomy_quantity_migration.py --report-dir /tmp/coverage
+          cat /tmp/coverage/mlayer-taxonomy-coverage.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Diagnostic info (on failure)
         if: failure()

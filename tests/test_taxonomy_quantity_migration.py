@@ -1,10 +1,12 @@
 """
 scripts/taxonomy_quantity_migration.py against the pinned taxonomy and m-layer
-(#176): resolution counts, the explicit unresolved set, an attribute-only
-diff, idempotence, and a strict load + roundtrip of the migrated catalog.
+(#176): the committed coverage report is up to date, the migration's
+invariants hold (valid aspect-quantity pairs, absolute pressure only for
+absolute taxa, attribute-only diff, idempotence), and the migrated catalog
+loads and roundtrips strictly.
 
-The expected values are for the pinned taxonomy (v0.3.0-beta) and m-layer
-v2.0.0; update them when either pin changes.
+The counts live in docs/mlayer-taxonomy-coverage.md, not here: a pin or rule
+change shows up as a report diff.
 """
 
 import json
@@ -20,34 +22,12 @@ from sqlalchemy.orm import Session
 
 from miiflask.flask.models.taxonomy import MeasurandTaxon, Parameter
 from miiflask.mappers.taxonomy_mapper import TaxonomyMapper
+from miiflask.seed_resources import REPO_ROOT, pinned_tag
 from scripts import taxonomy_quantity_migration as migration
 from tests.resources import MLAYER_JSON_DIR, TAXONOMY_XML, require_resources_for_class
 from tests.seeded import json_database
 
-EXPECTED_RULES = {
-    ("ok", "aspect-name"): 448,
-    ("ok", "absolute-hint"): 4,       # the ...Pneumatic.Absolute.Static Result and Parameter refs -> QU64
-    ("ok", "remapped-aspect"): 8,     # AS104 ITS90 -> AS101 temperature + QU55 ITS-90
-    ("review", "single-quantity"): 31,
-    ("unresolved", "pressure-gap"): 23,
-}
-
-# Pressure references M-Layer has no quantity for yet (only absolute pressure is used).
-EXPECTED_UNRESOLVED = {
-    "Measure.DensityMass.Gas|Parameter|Pressure", "Measure.DensityMass.Liquid|Parameter|Pressure",
-    "Measure.Density-Mass.Gas|Parameter|Pressure", "Measure.Density-Mass.Liquid|Parameter|Pressure",
-    "Measure.Pressure.Differential.Static|Result", "Measure.Pressure.Differential.Static|Parameter|Pressure",
-    "Measure.Pressure.Differential.Static|Parameter|PresureRef",
-    "Measure.Pressure.Hydraulic.Static|Result", "Measure.Pressure.Hydraulic.Static|Parameter|Pressure",
-    "Measure.Pressure.Pneumatic.Gage.Static|Result", "Measure.Pressure.Pneumatic.Gage.Static|Parameter|Pressure",
-    "Measure.Ratio.DensityMass|Parameter|Pressure", "Measure.Ratio.Density-Mass|Parameter|Pressure",
-    "Measure.Ratio.Humidity.Relative|Parameter|Pressure", "Measure.Torque.HydraulicPressure|Parameter|Pressure",
-    "Source.Pressure.Hydraulic.Static|Result", "Source.Pressure.Hydraulic.Static|Parameter|Presure",
-    "Source.Pressure.Pneumatic.Differential.Static|Result",
-    "Source.Pressure.Pneumatic.Differential.Static|Parameter|Pressure",
-    "Source.Pressure.Pneumatic.Gage.Static|Result", "Source.Pressure.Pneumatic.Gage.Static|Parameter|Pressure",
-    "Source.Temperature.FixedPoint|Parameter|Pressure", "Source.Temperature.FixedPoint.ITS90|Parameter|Pressure",
-}
+REPORT_DIR = REPO_ROOT / "docs"
 
 
 class TaxonomyQuantityMigrationTest(unittest.TestCase):
@@ -59,12 +39,18 @@ class TaxonomyQuantityMigrationTest(unittest.TestCase):
         cls.source = TAXONOMY_XML.read_text(encoding="utf-8")
         cls.migrated, cls.refs = migration.migrate(cls.source, cls.mlayer, cls.overrides)
 
-    def test_resolution_counts(self):
-        self.assertEqual(dict(Counter((r.status, r.rule) for r in self.refs)), EXPECTED_RULES)
-
-    def test_unresolved_references(self):
-        self.assertEqual({r.key for r in self.refs if r.status == "unresolved"}, EXPECTED_UNRESOLVED)
-        self.assertTrue(all(r.aspect_id == "AS14" for r in self.refs if r.status == "unresolved"))
+    def test_committed_report_is_up_to_date(self):
+        sources = {"m-layer": pinned_tag("m-layer"), "measurand-taxonomy": pinned_tag("measurand-taxonomy")}
+        with tempfile.TemporaryDirectory() as tmp:
+            migration.write_reports(Path(tmp), self.refs, self.mlayer, sources)
+            for suffix in (".md", ".csv"):
+                name = migration.REPORT_NAME + suffix
+                with self.subTest(report=name):
+                    self.assertEqual(
+                        (Path(tmp) / name).read_text(encoding="utf-8"),
+                        (REPORT_DIR / name).read_text(encoding="utf-8"),
+                        f"docs/{name} is out of date; run "
+                        "'uv run python scripts/taxonomy_quantity_migration.py --report-dir docs' and commit")
 
     def test_resolved_quantities_belong_to_their_aspect(self):
         for ref in self.refs:
@@ -73,13 +59,10 @@ class TaxonomyQuantityMigrationTest(unittest.TestCase):
                     self.assertTrue(self.mlayer.links(ref.aspect_id, ref.quantity_id))
 
     def test_absolute_pressure_only_for_absolute_taxa(self):
-        absolute = {r.key for r in self.refs if r.quantity_id == "QU64"}
-        self.assertEqual(absolute, {
-            "Measure.Pressure.Pneumatic.Absolute.Static|Result",
-            "Measure.Pressure.Pneumatic.Absolute.Static|Parameter|Pressure",
-            "Source.Pressure.Pneumatic.Absolute.Static|Result",
-            "Source.Pressure.Pneumatic.Absolute.Static|Parameter|Pressure",
-        })
+        absolute = [r for r in self.refs if r.quantity_id == "QU64"]
+        self.assertTrue(absolute)
+        for ref in absolute:
+            self.assertIn(".Absolute.", ref.taxon, ref.key)
 
     def test_diff_is_attribute_only(self):
         before, after = self.source.splitlines(), self.migrated.splitlines()
