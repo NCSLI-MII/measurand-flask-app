@@ -10,6 +10,7 @@
 """
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
+from sqlalchemy.orm.attributes import set_committed_value
 from flask import abort, flash, jsonify, make_response, redirect, render_template, request, url_for
 from graphviz import Digraph
 
@@ -393,8 +394,11 @@ def build_measurand_from_form(form):
         result_quantity_id=form.result_quantity_id.data or None,
         result_quantity=result_quantity,
         discipline_id=discipline_id,
-        discipline=discipline
     )
+    # The measurand is transient (XML only). Assigning the persistent Discipline normally
+    # would back-populate Discipline.measurandtaxon, and the next autoflush warns that the
+    # taxon is not in the session; set it without history or backref events instead.
+    set_committed_value(measurand, "discipline", discipline)
 
     measurand.parameters = []
     measurand.external_references = []
@@ -546,11 +550,19 @@ def measurand_export_xml(measurand_id):
     taxon = TaxonomyMapper._getTaxonDict(obj, measurand_schema)
     xml = TaxonomyMapper._dicttoxml_taxon(taxon)
     filename = obj.name.replace('.','_')
-    content = f'attachment; filename= {filename}.xml'
     response = make_response(xml)
-    response.headers["Content-Disposition"] = content 
+    response.headers["Content-Disposition"] = f'attachment; filename="{filename}.xml"'
     response.headers["Content-type"] = "text/xml"
-    return response 
+    return response
+
+
+@bp.route("/measurand/<string:measurand_id>/xml")
+def measurand_xml(measurand_id):
+    """The taxon's canonical XML shown in the page, as it is downloaded (XML declaration
+    and namespaces included; a browser's XML viewer hides the declaration)."""
+    obj = get_or_404(MeasurandTaxon, measurand_id)
+    xml = TaxonomyMapper._dicttoxml_taxon(TaxonomyMapper._getTaxonDict(obj, measurand_schema))
+    return render_template("measurand_xml.html", measurand=obj, xml=xml)
 
 #@bp.route("/measurand/<string:measurand_id>/", methods=["GET", "POST"])
 #def measurand(measurand_id):

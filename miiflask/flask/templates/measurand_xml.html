@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="w-100">
+    <h1 class="title">{% block title %} Measurand XML: {{ measurand.name }} {% endblock %}</h1>
+    <p>
+        <a class="btn btn-sm btn-primary" href="{{ url_for('main.measurand_export_xml', measurand_id=measurand.id) }}">Download XML</a>
+        <button class="btn btn-sm btn-outline-secondary" type="button" id="copyXml">Copy</button>
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('main.measurand', measurand_id=measurand.id) }}">Back to measurand</a>
+    </p>
+    <pre class="border rounded bg-white p-3"><code id="measurandXml">{{ xml }}</code></pre>
+</div>
+
+<script>
+document.getElementById("copyXml").addEventListener("click", function () {
+    const button = this;
+    navigator.clipboard.writeText(document.getElementById("measurandXml").textContent)
+        .then(function () { button.textContent = "Copied"; })
+        .catch(function () { button.textContent = "Copy failed"; });
+});
+</script>
+{% endblock %}

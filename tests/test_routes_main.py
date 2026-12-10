@@ -5,11 +5,14 @@ HTML views (main blueprint) against the minimal dataset in tests/fixtures.py.
 import html
 import json
 import unittest
+import warnings
 
 import xmltodict
+from sqlalchemy import select
+from sqlalchemy.exc import SAWarning
 
 from miiflask.flask.db import get_session
-from miiflask.flask.models.taxonomy import MeasurandTaxon
+from miiflask.flask.models.taxonomy import Discipline, MeasurandTaxon
 from miiflask.flask.templating import linkify
 from tests.fixtures import SCALE_WITHOUT_UNIT, TAXON_WITHOUT_ASPECT, make_app, seed_minimal
 
@@ -162,6 +165,17 @@ class MainRoutesTest(unittest.TestCase):
         self.assertEqual(result["uom:Quantity"], {"@name": "mass"})
         self.assertEqual(result["mtc:mLayer"],
                          {"@aspect": "mass", "@id": "AS2", "@quantity": "mass", "@quantityId": "QU87"})
+        self.assertEqual(response.headers["Content-Disposition"], 'attachment; filename="Measure_Mass.xml"')
+
+    def test_measurand_xml_view_shows_complete_document(self):
+        # Shown in the page (not downloaded): the same document as the export, declaration included.
+        page = self.text("/measurand/MeasureMass/xml")
+        export = self.get("/measurand/MeasureMass/export/xml").get_data(as_text=True)
+        self.assertTrue(export.startswith('<?xml version="1.0" encoding="utf-8"?>'))
+        shown = page.split('<code id="measurandXml">', 1)[1].split("</code>", 1)[0]
+        self.assertEqual(html.unescape(shown), export)
+        self.assertIn('href="/measurand/MeasureMass/export/xml"', page)
+        self.assertIn('href="/measurand/MeasureMass/xml"', self.text("/measurand/MeasureMass/"))
 
     def test_measurand_json(self):
         data = self.get("/measurand/MeasureMass/json").get_json()
@@ -233,6 +247,22 @@ class MainRoutesTest(unittest.TestCase):
         self.assertIn('<mtc:mLayer aspect="mass" id="AS2" quantity="mass" quantityId="QU87"', page)
         with self.app.app_context():
             self.assertIsNone(get_session().get(MeasurandTaxon, "MeasureNewThing"))
+
+    def test_measurand_editor_with_discipline_leaves_session_clean(self):
+        # An existing measurand loaded into the editor (discipline set): generating the XML
+        # must not attach the transient taxon to the persistent Discipline (SAWarning on autoflush).
+        with self.app.app_context():
+            discipline = get_session().scalars(select(Discipline)).one()
+            discipline_id, label = discipline.id, discipline.label
+        form = self.editor_form(existing_measurand_id="MeasureMass", id="MeasureMass",
+                                name="Measure.Mass", discipline_id=str(discipline_id))
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", SAWarning)
+            response = self.client.post("/measurand/editor", data=form)
+        self.assertEqual(response.status_code, 200)
+        page = html.unescape(response.get_data(as_text=True))
+        self.assertIn("XML generated", page)
+        self.assertIn(f'<mtc:Discipline name="{label}"', page)
 
     def test_measurand_editor_rejects_quantity_not_on_aspect(self):
         # QU87 (mass) is not associated with AS3 in M-Layer.
