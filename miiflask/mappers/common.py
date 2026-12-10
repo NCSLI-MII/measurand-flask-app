@@ -163,3 +163,103 @@ def coerce_int(value: Any) -> int | None:
     if value is None or value == "":
         return None
     return int(value)
+
+
+def as_list(value: Any) -> list[str]:
+    """Normalise a ``sources``-style value to a list of non-empty strings."""
+    if value is None:
+        return []
+    if isinstance(value, (list, tuple)):
+        return [str(v).strip() for v in value if v is not None and str(v).strip()]
+    text = str(value).strip()
+    return [text] if text else []
+
+
+# -----------------------------------------------------------------------------
+# Post-processing shared by both importers
+# -----------------------------------------------------------------------------
+
+
+def update_scale_names(session: Any, registry: MlayerModelRegistry, logger: logging.Logger) -> int:
+    """
+    Fill missing Scale.name / Scale.symbol as "<scale_type> <unit name|symbol>"
+    (falling back to the unit, then the scale type). Run after scales and units
+    are loaded and before update_display_names.
+    """
+    Scale = registry.require("scale")
+    updated = 0
+    for scale in session.query(Scale).all():
+        unit = scale.unit
+        unit_name = unit.name if unit is not None else None
+        unit_symbol = unit.symbol if unit is not None else None
+        if not scale.name:
+            name = (f"{scale.scale_type} {unit_name}" if scale.scale_type and unit_name
+                    else unit_name or scale.scale_type)
+            if name:
+                scale.name = name
+                updated += 1
+        if not scale.symbol:
+            symbol = (f"{scale.scale_type} {unit_symbol}" if scale.scale_type and unit_symbol
+                      else unit_symbol or scale.scale_type)
+            if symbol:
+                scale.symbol = symbol
+                updated += 1
+    session.flush()
+    logger.info("Updated %s Scale derived fields", updated)
+    return updated
+
+
+def _compose(first: Any, *candidates: Any) -> Any:
+    """``"<first> <candidate>"`` for the first truthy candidate, else the candidate alone."""
+    for candidate in candidates:
+        if candidate:
+            return f"{first} {candidate}" if first else candidate
+    return None
+
+
+def update_display_names(session: Any, registry: MlayerModelRegistry, logger: logging.Logger) -> int:
+    """
+    Set RepresentedQuantity.display_name / display_symbol: the pair's own
+    name/symbol from aspect_scale if set, else "<aspect> <scale>" (or
+    "<aspect> <unit>"), else the scale or unit alone.
+    """
+    RepresentedQuantity = registry.require("represented_quantity")
+    updated = 0
+    for rq in session.query(RepresentedQuantity).all():
+        aspect, scale = rq.aspect, rq.scale
+        if aspect is None or scale is None:
+            continue
+        unit = scale.unit
+        name = rq.name or _compose(aspect.name, scale.name, unit.name if unit else None)
+        symbol = rq.symbol or _compose(aspect.symbol, scale.symbol, unit.symbol if unit else None)
+        if name and rq.display_name != name:
+            rq.display_name = name
+            updated += 1
+        if symbol and rq.display_symbol != symbol:
+            rq.display_symbol = symbol
+            updated += 1
+    session.flush()
+    logger.info("Updated %s RepresentedQuantity display fields", updated)
+    return updated
+
+
+def aspect_scale_coverage(session: Any, registry: MlayerModelRegistry) -> tuple[list[tuple[str, str]],
+                                                                               list[tuple[str, str]]]:
+    """
+    Compare conversion/cast endpoints with the aspect-scale pairs (M-Layer aspect_scale).
+
+    Returns ``(missing, extra)`` as sorted (aspect_id, scale_id) lists:
+    missing -- endpoints of a ConversionCast with no RepresentedQuantity
+               (aspect_scale must cover every transformation);
+    extra   -- RepresentedQuantities that no ConversionCast starts or ends at.
+    """
+    RepresentedQuantity = registry.require("represented_quantity")
+    ConversionCast = registry.require("conversion_cast")
+    pairs = {tuple(row) for row in session.query(RepresentedQuantity.aspect_id, RepresentedQuantity.scale_id)}
+    endpoints: set[tuple[str, str]] = set()
+    for src_a, src_s, dst_a, dst_s in session.query(
+            ConversionCast.src_aspect_id, ConversionCast.src_scale_id,
+            ConversionCast.dst_aspect_id, ConversionCast.dst_scale_id):
+        endpoints.add((src_a, src_s))
+        endpoints.add((dst_a, dst_s))
+    return sorted(endpoints - pairs), sorted(pairs - endpoints)

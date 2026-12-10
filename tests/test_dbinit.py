@@ -12,9 +12,15 @@ import unittest
 from pathlib import Path
 
 import xmltodict
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 
 import dbinit
+from miiflask.flask.models import mlayer
+from miiflask.mappers.common import MlayerModelRegistry, aspect_scale_coverage
 from miiflask.mappers.compare import CompareOptions, MlayerDatabaseComparator
+from miiflask.mappers.mlayer_sql_dump_mapper import PgDumpCopyParser
+from miiflask.mappers.taxonomy_mapper import TaxonomyMapper
 from miiflask.seed_resources import mlayer_manifest_counts
 from tests.resources import MLAYER_JSON_DIR, TAXONOMY_XML, require_resources_for_class
 from tests.seeded import json_database, sql_dump_database
@@ -56,8 +62,68 @@ class JsonSeedTest(_SeededDatabases):
         # json_rc == 0 with --strict means the taxonomy roundtrip validated
         self.assertEqual(count(self.json_db, "SELECT COUNT(*) FROM measurandtaxon"), taxon_count_in_source())
 
-    def test_quantity_objects_derived(self):
-        self.assertGreater(count(self.json_db, "SELECT COUNT(*) FROM quantityobject_table"), 0)
+    def test_quantities_linked_to_aspects(self):
+        self.assertGreater(count(self.json_db, "SELECT COUNT(*) FROM quantity"), 0)
+        # Every quantity has at least one aspect (M-Layer v5.114).
+        self.assertEqual(count(self.json_db, "SELECT COUNT(*) FROM quantity WHERE id NOT IN "
+                                             "(SELECT quantity_id FROM aspect_quantity)"), 0)
+
+
+# Aspect-scale pairs (M-Layer aspect_scale) that no conversion or cast uses, m-layer v2.0.0.
+# Update when the m-layer pin changes.
+EXPECTED_PAIRS_WITHOUT_TRANSFORMATIONS = [
+    ("AS102", "SC69"), ("AS121", "SC1788"), ("AS135", "SC1788"), ("AS136", "SC1788"), ("AS137", "SC1788"),
+    ("AS151", "SC1788"), ("AS153", "SC1788"), ("AS162", "SC1065"), ("AS174", "SC1065"), ("AS250", "SC1788"),
+    ("AS251", "SC1761"), ("AS251", "SC1762"), ("AS251", "SC1781"), ("AS252", "SC1730"), ("AS82", "SC1136"),
+    ("AS94", "SC1788"),
+]
+
+# Taxonomy mtc:mLayer references that differ from the M-Layer data:
+# (kind, aspect id, taxonomy @aspect, M-Layer name) -> references, for the pinned
+# taxonomy (v0.3.0-beta) and m-layer v2.0.0. Becomes {} once the taxonomy uses
+# the v2 aspects.
+EXPECTED_ASPECT_DRIFT = {
+    ("aspect-renamed", "AS10", "plane-angle", "angle"): 9,
+    ("aspect-renamed", "AS101", "thermodynamic-temperature", "temperature"): 26,
+    ("aspect-renamed", "AS14", "pressure", "ratio-force-to-area"): 27,
+    ("aspect-renamed", "AS22", "electric-potential", "voltage"): 55,
+    ("aspect-renamed", "AS41", "volumetric-mass-density", "mass-density"): 23,
+    ("aspect-renamed", "AS91", "conductivity", "electric-conductivity"): 4,
+    ("aspect-unknown", "AS104", "ITS90", None): 8,
+}
+
+
+class CoverageAndDriftTest(_SeededDatabases):
+    def coverage(self, db):
+        engine = create_engine(f"sqlite:///{db}")
+        try:
+            with Session(engine) as session:
+                return aspect_scale_coverage(session, MlayerModelRegistry(mlayer))
+        finally:
+            engine.dispose()
+
+    def test_aspect_scale_pairs_cover_all_transformations(self):
+        for name, db in (("json", self.json_db), ("sql", self.sql_db)):
+            with self.subTest(source=name):
+                missing, extra = self.coverage(db)
+                self.assertEqual(missing, [])
+                self.assertEqual(extra, sorted(EXPECTED_PAIRS_WITHOUT_TRANSFORMATIONS))
+
+    def test_taxonomy_aspect_drift(self):
+        engine = create_engine(f"sqlite:///{self.json_db}")
+        try:
+            with Session(engine) as session:
+                mapper = TaxonomyMapper(session, {"measurands": str(TAXONOMY_XML)})
+                mapper.extractTaxonomy()
+                for taxon in mapper._mii_taxons_dict.values():
+                    mapper.reconcile_mlayer_refs(taxon)
+        finally:
+            engine.dispose()
+        drift: dict[tuple, int] = {}
+        for w in mapper.mlayer_warnings:
+            key = (w["kind"], w["aspect_id"], w["source_name"], w["mlayer_name"])
+            drift[key] = drift.get(key, 0) + 1
+        self.assertEqual(drift, EXPECTED_ASPECT_DRIFT)
 
 
 class SqlDumpSeedTest(_SeededDatabases):
@@ -97,13 +163,31 @@ class CompareTest(_SeededDatabases):
         cc = self.compare()["conversion_cast"]
         self.assertFalse(cc.has_differences, (cc.missing_in_json[:3], cc.missing_in_sql[:3], dict(cc.field_diffs)))
 
-    def test_known_json_gap_aspect_scale_associations(self):
-        # Known gap (roadmap follow-up): the JSON importer ignores aspectscales.json, so
-        # aspect-scale pairs without conversions get no QuantityObject. Update this
-        # test when that is fixed.
-        qo = self.compare()["quantityobject_table"]
-        self.assertEqual(set(qo.missing_in_json), {("AS155", "SC1730"), ("AS205", "SC8")})
-        self.assertEqual(qo.missing_in_sql, [])
+    def test_quantities_and_pairs_match(self):
+        # Both importers read aspect_scale, quantity and aspect_quantity; list columns
+        # (sources, alternative_*) and LaTeX symbols must come out identical.
+        tables = self.compare()
+        for table in ("represented_quantity", "aspect_quantity", "quantity", "reference"):
+            with self.subTest(table=table):
+                tc = tables[table]
+                self.assertFalse(tc.has_differences,
+                                 (tc.missing_in_json[:3], tc.missing_in_sql[:3], dict(tc.field_diffs), tc.examples))
+
+
+class PgDumpUnescapeTest(unittest.TestCase):
+    def test_copy_escapes(self):
+        unescape = PgDumpCopyParser.pg_unescape_copy_value
+        cases = [
+            (r"$\\nu$", r"$\nu$"),          # escaped backslash before n: LaTeX, not a newline
+            (r"$\\varphi$", r"$\varphi$"),  # not a vertical tab
+            (r"\\N", "\\" + "N"),           # escaped backslash then N, not NULL
+            (r"a\tb\nc", "a\tb\nc"),
+            (r"\x41\101", "AA"),
+        ]
+        for raw, expected in cases:
+            with self.subTest(raw=raw):
+                self.assertEqual(unescape(raw), expected)
+        self.assertIsNone(unescape(r"\N"))
 
 
 class SkipTaxonomyTest(unittest.TestCase):

@@ -20,8 +20,8 @@
                     <div class="list-group metadata-list" id="quantityList">
                          {% for qo in quantities %}   
                         <a class="list-group-item list-group-item-action"
-                               href="{{ url_for('main.quantity_object_detail', aspect_id=qo.aspect_id, scale_id=qo.scale_id) }}">
-                                {{ qo.quantity_name }}
+                               href="{{ url_for('main.represented_quantity_detail', aspect_id=qo.aspect_id, scale_id=qo.scale_id) }}">
+                                {{ qo.display_name }}
                             </a>
                             {% endfor %}
                     </div>

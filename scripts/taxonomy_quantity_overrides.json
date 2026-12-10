@@ -1,0 +1,7 @@
+{
+  "_comment": "Overrides for scripts/taxonomy_quantity_migration.py. 'aspects': aspects removed from M-Layer, mapped to their replacement aspect and quantity. 'refs': per-reference choices keyed 'taxon|Result' or 'taxon|Parameter|name' ({aspect_id?, quantity_id|null}).",
+  "aspects": {
+    "AS104": {"aspect_id": "AS101", "quantity_id": "QU55", "note": "ITS90 aspect removed in M-Layer v5.114; ITS-90 is quantity QU55 of AS101 temperature"}
+  },
+  "refs": {}
+}

@@ -1,8 +1,11 @@
 name: CI
 # One workflow for pull requests and main:
-#   lint    lock/requirements consistency, error-class lint, dependency audit
+#   lint    lock/requirements consistency, docs/schema.dbml in sync with the models,
+#           error-class lint, dependency audit
 #   test    full unittest suite, installed two ways (uv.lock and the legacy
-#           requirements.txt used by the Ansible deployment)
+#           requirements.txt used by the Ansible deployment), including the
+#           check that docs/mlayer-taxonomy-coverage.* match the pinned data;
+#           the coverage summary is posted to the job summary
 #   docker  build the image, start it with compose, smoke-test the pages
 on:
   pull_request:
@@ -45,6 +48,25 @@ jobs:
           uv export --format requirements-txt --no-hashes --no-dev -o /tmp/requirements.txt
           if ! diff -u <(grep -v '^#' requirements.txt) <(grep -v '^#' /tmp/requirements.txt); then
             echo "::error::requirements.txt is out of sync with uv.lock. Run 'uv export' locally and commit."
+            exit 1
+          fi
+
+      # docs/schema.dbml is generated from the ORM models (scripts/gen_dbml.sh):
+      # empty SQLite DB from Base.metadata, introspected by dbml-tools.
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: false
+
+      - name: Install dbml-tools
+        run: go install github.com/mevdschee/dbml-tools@7d3da4004bfb5eda418cd0275fbfc1c841f5a743
+
+      - name: Verify docs/schema.dbml is in sync with the models
+        run: |
+          scripts/gen_dbml.sh /tmp/schema.dbml
+          if ! diff -u docs/schema.dbml /tmp/schema.dbml; then
+            echo "::error::docs/schema.dbml is out of sync with the models. Run 'scripts/gen_dbml.sh' locally and commit."
             exit 1
           fi
 
@@ -109,6 +131,15 @@ jobs:
       - name: Run tests
         run: python -m unittest discover -v
 
+      # M-Layer / taxonomy coverage for the pinned data, generated from this
+      # commit, on the run page. The committed copy (docs/mlayer-taxonomy-coverage.md)
+      # is checked by tests/test_taxonomy_quantity_migration.py.
+      - name: Coverage report (job summary)
+        if: matrix.install == 'uv' && !cancelled()
+        run: |
+          python scripts/taxonomy_quantity_migration.py --report-dir /tmp/coverage
+          cat /tmp/coverage/mlayer-taxonomy-coverage.md >> "$GITHUB_STEP_SUMMARY"
+
       - name: Diagnostic info (on failure)
         if: failure()
         run: |
@@ -135,7 +166,8 @@ jobs:
           set -e
           base=http://127.0.0.1:8000
           for path in / /mlayer/quantities/ /mlayer/aspects/ /mlayer/scales/ /taxonomy/ \
-                      /aspect/AS2 /scale/SC1/ /quantity-object/AS2/SC1 /api/aspects/ /robots.txt \
+                      /aspect/AS2 /scale/SC1/ /represented-quantity/AS2/SC1 /quantity/QU87 \
+                      /mlayer/represented-quantities/ /api/aspects/ /api/quantity/QU87/ /robots.txt \
                       /kcdbcmcs/ /kcdbcmcs/em/ /measurand/MeasureVoltageAC/; do
             curl --fail --silent --show-error --output /dev/null "$base$path"
             echo "200 $path"

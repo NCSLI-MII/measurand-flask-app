@@ -16,21 +16,26 @@ Source paths default to the pinned copies declared in resources.lock.json
 Seeding steps:
   1. Prepare the schema once for all tables (with --drop-create, drop first).
   2. Import M-Layer (JSON or SQL dump).
-  3. JSON only: check row counts against the m-layer manifest.json.
+  3. Check aspect-scale coverage: every conversion/cast endpoint must be an
+     M-Layer aspect-scale pair (RepresentedQuantity); pairs without any
+     conversion or cast are reported (--coverage-report writes them as CSV).
+     JSON only: check row counts against the m-layer manifest.json.
   4. Import the measurand taxonomy (unless --skip-taxonomy), then compare a
      roundtrip of it against the source (unless --skip-taxonomy-roundtrip).
   5. With --kcdb (init.sh passes it): import the BIPM KCDB reference data
      and CMCs from the committed files in resources/kcdb, linking CMCs to
      taxa by name.
 
-Exit status is 0 on success and 1 on any failure: an importer error, a row
-count that does not match the manifest, or (with --strict) a taxonomy
-roundtrip validation error.
+Exit status is 0 on success and 1 on any failure: an importer error, a
+conversion/cast endpoint that is not an aspect-scale pair, a row count that
+does not match the manifest, or (with --strict) a taxonomy roundtrip
+validation error.
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import logging
 import sqlite3
@@ -43,6 +48,7 @@ from sqlalchemy.orm import Session
 import miiflask.flask.models  # noqa: F401  (registers every table on Base.metadata)
 from miiflask.flask.db import Base
 from miiflask.flask.models import mlayer
+from miiflask.mappers.common import MlayerModelRegistry, aspect_scale_coverage
 from miiflask.mappers.compare import CompareOptions, MlayerDatabaseComparator
 from miiflask.mappers.kcdb_mapper import KcdbMapper
 from miiflask.mappers.mlayer_json_mapper import MlayerJsonImportConfig, MlayerJsonMapper
@@ -50,7 +56,7 @@ from miiflask.mappers.mlayer_sql_dump_mapper import (
     MlayerDumpImportConfig,
     MlayerSqlDumpMapper,
 )
-from miiflask.mappers.taxonomy_mapper_v2 import TaxonomyMapper, ValidationError
+from miiflask.mappers.taxonomy_mapper import TaxonomyMapper, ValidationError
 from miiflask.seed_resources import REPO_ROOT, resource_path
 
 LOG = logging.getLogger("dbinit")
@@ -62,6 +68,9 @@ KCDB_CMC_DATA = "kcdb_cmc_physics_em_taxons_workshop_2024_demo.json"
 # m-layer manifest collection -> (table, extra WHERE clause)
 MANIFEST_TABLES = {
     "aspects": ("aspect", ""),
+    "quantities": ("quantity", ""),
+    "aspectquantities": ("aspect_quantity", ""),
+    "aspectscales": ("represented_quantity", ""),
     "scales": ("scale", ""),
     "units": ("unit", ""),
     "dimensions": ("dimension", ""),
@@ -107,6 +116,32 @@ def import_mlayer(args: argparse.Namespace) -> None:
     mapper.run()
 
 
+def check_aspect_scale_coverage(sqlite_path: Path, report: Path | None = None) -> list[tuple[str, str]]:
+    """Raise SeedError if a conversion/cast endpoint is not an aspect-scale pair.
+    Returns the pairs that no conversion or cast uses (written to ``report`` as CSV)."""
+    engine = create_engine(f"sqlite:///{sqlite_path}", future=True)
+    try:
+        with Session(engine) as session:
+            missing, extra = aspect_scale_coverage(session, MlayerModelRegistry(mlayer))
+            names = {a.id: a.name for a in session.query(mlayer.Aspect)}
+            scales = {s.id: s.unit_label for s in session.query(mlayer.Scale)}
+    finally:
+        engine.dispose()
+    LOG.info("Aspect-scale coverage: %s conversion/cast endpoint(s) missing from aspect_scale; "
+             "%s aspect-scale pair(s) without conversion or cast", len(missing), len(extra))
+    if report is not None:
+        report.parent.mkdir(parents=True, exist_ok=True)
+        with report.open("w", newline="") as fh:
+            writer = csv.writer(fh)
+            writer.writerow(["aspect_id", "aspect_name", "scale_id", "scale_label"])
+            for aspect_id, scale_id in extra:
+                writer.writerow([aspect_id, names.get(aspect_id), scale_id, scales.get(scale_id)])
+        LOG.info("Wrote aspect-scale pairs without conversion or cast to %s", report)
+    if missing:
+        raise SeedError(f"{len(missing)} conversion/cast endpoint(s) are not aspect-scale pairs: {missing[:20]}")
+    return extra
+
+
 def check_manifest_counts(sqlite_path: Path, json_dir: Path) -> None:
     """Raise SeedError if imported row counts differ from the m-layer manifest."""
     manifest_path = json_dir / "manifest.json"
@@ -133,13 +168,31 @@ def check_manifest_counts(sqlite_path: Path, json_dir: Path) -> None:
         raise SeedError("row counts differ from manifest.json: " + "; ".join(problems))
 
 
+def log_mlayer_warnings(warnings: list[dict]) -> None:
+    """Summarise taxonomy mtc:mLayer references that differ from the loaded M-Layer data
+    (renamed or removed aspects, renamed or invalid quantities; see
+    TaxonomyMapper.reconcile_mlayer_refs)."""
+    if not warnings:
+        return
+    summary: dict[tuple, int] = {}
+    for w in warnings:
+        key = (w["kind"], w["aspect_id"], w["quantity_id"] or "", w["source_name"], w["mlayer_name"])
+        summary[key] = summary.get(key, 0) + 1
+    LOG.warning("Taxonomy M-Layer references differ from M-Layer (%s references); update the taxonomy:",
+                len(warnings))
+    for (kind, aspect_id, quantity_id, source_name, mlayer_name), n in sorted(summary.items(),
+                                                                              key=lambda kv: kv[0][:3]):
+        LOG.warning("  %-22s %-6s %-6s %r -> %r (%s refs)", kind, aspect_id, quantity_id, source_name,
+                    mlayer_name, n)
+
+
 def import_taxonomy(args: argparse.Namespace) -> None:
     LOG.info("Importing measurand taxonomy from %s", args.taxonomy_xml)
     engine = create_engine(f"sqlite:///{args.sqlite}", future=True)
     try:
         with Session(engine) as session:
             mapper = TaxonomyMapper(session, {"measurands": str(args.taxonomy_xml)})
-            mapper.extractTaxonomy_v2()
+            mapper.extractTaxonomy()
             mapper.loadTaxonomy()
 
             if not args.skip_taxonomy_roundtrip:
@@ -149,6 +202,8 @@ def import_taxonomy(args: argparse.Namespace) -> None:
                     if args.strict:
                         raise SeedError(f"taxonomy roundtrip failed: {exc}") from exc
                     LOG.warning("Taxonomy roundtrip validation failed (not fatal without --strict): %s", exc)
+                finally:
+                    log_mlayer_warnings(mapper.mlayer_warnings)
 
             session.commit()
     finally:
@@ -198,6 +253,7 @@ def cmd_seed(args: argparse.Namespace) -> int:
 
     prepare_database(args.sqlite, args.drop_create)
     import_mlayer(args)
+    check_aspect_scale_coverage(args.sqlite, args.coverage_report)
     if args.source == "json":
         check_manifest_counts(args.sqlite, args.json_dir)
     if args.skip_taxonomy:
@@ -245,6 +301,8 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--strict", action="store_true",
                        help="fail on missing collections, unresolved references and taxonomy roundtrip errors")
         p.add_argument("--batch-size", type=int, default=1000)
+        p.add_argument("--coverage-report", type=Path,
+                       help="write aspect-scale pairs without any conversion or cast to this CSV file")
         p.add_argument("--taxonomy-xml", type=Path, default=_default("measurand-taxonomy", "taxonomy_xml"))
         p.add_argument("--skip-taxonomy", action="store_true", help="import M-Layer only")
         p.add_argument("--skip-taxonomy-roundtrip", action="store_true")

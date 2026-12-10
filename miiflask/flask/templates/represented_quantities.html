@@ -18,6 +18,7 @@
                 <th>Name</th>
                 <th>Symbol</th>
                 <th>Aspect</th>
+                <th>Quantities</th>
                 <th>Scale</th>
                 <th>Scale type</th>
                 <th>Unit</th>
@@ -27,17 +28,18 @@
         <tbody>
             {% for qo in quantities %}
             <tr>
-                <td>{{ qo.quantity_name }}</td>
-                {% if qo.quantity_symbol %}
-                    <td>{{ qo.quantity_symbol }}</td>
+                <td>{{ qo.display_name }}</td>
+                {% if qo.display_symbol %}
+                    <td>{{ qo.display_symbol }}</td>
                 {% else %}
                     <td></td>
                 {% endif %}
                 <td><a href="{{ url_for('main.aspect', aspect_id=qo.aspect.id) }}">{{ qo.aspect.name }}</a></td>
+                <td>{% for q in qo.quantities %}<a href="{{ url_for('main.quantity', quantity_id=q.id) }}">{{ q.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</td>
                 <td><a href="{{ url_for('main.scale', scale_id=qo.scale.id) }}">{{ qo.scale.name or qo.scale.unit_label }}</a></td>
                 <td>{{ qo.scale.scale_type }}</td>
                 <td>{% if qo.scale.unit %}<a href="{{ url_for('main.unit', unit_id=qo.scale.unit.id) }}">{{ qo.scale.unit_label }}</a>{% endif %}</td>
-                <td><a href="{{ url_for('main.quantity_object_detail', aspect_id=qo.aspect_id, scale_id=qo.scale_id) }}">Details</a></td>
+                <td><a href="{{ url_for('main.represented_quantity_detail', aspect_id=qo.aspect_id, scale_id=qo.scale_id) }}">Details</a></td>
             </tr>
             {% endfor %}
         </tbody>

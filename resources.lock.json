@@ -13,14 +13,16 @@
   },
   "m-layer": {
     "repo": "NCSLI-MII/m-layer",
-    "tag": "v1.1.0",
-    "url": "https://github.com/NCSLI-MII/m-layer/archive/refs/tags/v1.1.0.tar.gz",
+    "tag": "v2.0.0",
+    "url": "https://github.com/NCSLI-MII/m-layer/archive/refs/tags/v2.0.0.tar.gz",
     "files": {
-      "source/json/manifest.json": "36d4a07debd8d086f1409221295eae69489a3cc497e4fcf734e69bfb115d0c15",
-      "source/sqldump/m_layer.dmp": "60bb1dd818dae1ce2e06945a5bed92691f4db68e96c8276bc86dba2974057ec2"
+      "source/json/manifest.json": "63652b7007c879a48fea47ba92dc84df86dce7744d5acb75ae0baae65d509cf2",
+      "source/sqldump/m_layer.dmp": "01438e7d6603e6197cc55445364e8d05374f244ab4729f0f22292b71f2fe2529",
+      "source/sqldump/manifest.json": "b199e638c61c1ebe9a13d639fe8bcea22c11f5d0d7ee8e85546b9b51be6a943e"
     },
     "manifests": [
-      "source/json/manifest.json"
+      "source/json/manifest.json",
+      "source/sqldump/manifest.json"
     ],
     "paths": {
       "json_dir": "source/json",

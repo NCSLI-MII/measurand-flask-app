@@ -46,13 +46,20 @@ class ParameterForm(FlaskForm):
         validators=[DataRequired(), Length(max=50)]
     )
 
-    quantity = StringField(
-        "Parameter quantity",
+    uom_quantity = StringField(
+        "Parameter UOM quantity",
         validators=[Optional(), Length(max=50)]
     )
 
     aspect_id = SelectField(
         "Parameter aspect",
+        choices=[],
+        validators=[Optional()]
+    )
+
+    # Must be associated with the aspect in M-Layer (checked in the view).
+    quantity_id = SelectField(
+        "Parameter M-Layer quantity",
         choices=[],
         validators=[Optional()]
     )
@@ -125,17 +132,6 @@ class MeasurandForm(FlaskForm):
         validators=[Optional(), Length(max=50)]
     )
 
-    #quantitykind = StringField(
-    #    "Quantity kind",
-    #    validators=[Optional(), Length(max=50)]
-    #)
-
-    #aspect_id = SelectField(
-    #    "Measurand aspect",
-    #    choices=[],
-    #    validators=[Optional()]
-    #)
-
     processtype = SelectField(
         "Process type",
         choices=[
@@ -156,13 +152,20 @@ class MeasurandForm(FlaskForm):
         validators=[DataRequired(), Length(max=50)]
     )
 
-    result_quantity = StringField(
-        "Result quantity",
+    result_uom_quantity = StringField(
+        "Result UOM quantity",
         validators=[Optional(), Length(max=50)]
     )
 
     result_aspect_id = SelectField(
         "Result aspect",
+        choices=[],
+        validators=[Optional()]
+    )
+
+    # Must be associated with the result aspect in M-Layer (checked in the view).
+    result_quantity_id = SelectField(
+        "Result M-Layer quantity",
         choices=[],
         validators=[Optional()]
     )

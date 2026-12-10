@@ -2,8 +2,11 @@
 HTML views (main blueprint) against the minimal dataset in tests/fixtures.py.
 """
 
+import html
 import json
 import unittest
+
+import xmltodict
 
 from miiflask.flask.db import get_session
 from miiflask.flask.models.taxonomy import MeasurandTaxon
@@ -35,7 +38,8 @@ class MainRoutesTest(unittest.TestCase):
 
     def test_list_pages(self):
         cases = {
-            "/mlayer/quantities/": ["mass in kilogram", "length (ordinal)"],
+            "/mlayer/represented-quantities/": ["mass in kilogram", "length (ordinal)"],
+            "/mlayer/quantities/": ["conventional mass", "weight"],
             "/mlayer/scales/": ["kilogram ratio", "unitless ordinal"],
             "/mlayer/aspects/": ["mass", "length"],
             "/taxonomy/": ["Measure.Mass", "Source.Unspecified"],
@@ -53,10 +57,17 @@ class MainRoutesTest(unittest.TestCase):
             with self.subTest(area=area):
                 self.assertIn("CMCs 0", self.text(f"/kcdbcmcs/{area}/"))
 
-    def test_aspect_sources_are_linked_and_escaped(self):
+    def test_quantity_sources_are_linked_and_escaped(self):
+        for url in ("/mlayer/quantities/", "/quantity/QU87"):
+            with self.subTest(url=url):
+                page = self.text(url)
+                self.assertIn('<a href="https://si-digital-framework.org/quantities/MASS">', page)
+                self.assertIn("ISO 80000-4 &lt;item 4-1&gt;", page)
+
+    def test_aspects_list_quantities(self):
         page = self.text("/mlayer/aspects/")
-        self.assertIn('<a href="https://si-digital-framework.org/quantities/MASS">', page)
-        self.assertIn("ISO 80000-4 &lt;item 4-1&gt;", page)
+        self.assertIn('href="/quantity/QU87"', page)
+        self.assertIn('href="/quantity/QU900"', page)
 
     # -- details -------------------------------------------------------------
 
@@ -65,7 +76,8 @@ class MainRoutesTest(unittest.TestCase):
             "/aspect/AS2": "mass",
             "/scale/SC1/": "kilogram",
             "/unit/UN1/": "kilogram",
-            "/quantity-object/AS2/SC1": "mass in kilogram",
+            "/represented-quantity/AS2/SC1": "mass in kilogram",
+            "/quantity/QU87": "mass in gram",
             "/measurand/MeasureMass/": "Measure.Mass",
         }
         for url, expected in cases.items():
@@ -88,14 +100,26 @@ class MainRoutesTest(unittest.TestCase):
 
     def test_scale_without_unit(self):
         self.text(f"/scale/{SCALE_WITHOUT_UNIT}/")
-        self.text(f"/quantity-object/AS3/{SCALE_WITHOUT_UNIT}")
+        self.text(f"/represented-quantity/AS3/{SCALE_WITHOUT_UNIT}")
 
-    def test_quantity_object_with_conversion_to_missing_quantity_object(self):
-        # SC1 -> (AS3, SC1) has no QuantityObject; the page must still render.
-        self.assertIn("mass in gram", self.text("/quantity-object/AS2/SC1"))
+    def test_represented_quantity_with_conversion_to_missing_pair(self):
+        # SC1 -> (AS3, SC1) is not an aspect-scale pair; the page must still render.
+        self.assertIn("mass in gram", self.text("/represented-quantity/AS2/SC1"))
+
+    def test_represented_quantity_links_quantities(self):
+        page = self.text("/represented-quantity/AS2/SC1")
+        self.assertIn('href="/quantity/QU87"', page)
+        self.assertIn("none", self.text(f"/represented-quantity/AS3/{SCALE_WITHOUT_UNIT}"))
+
+    def test_quantity_lists_aspects_and_represented_quantities(self):
+        page = self.text("/quantity/QU900")
+        self.assertIn('href="/aspect/AS2"', page)
+        self.assertIn('href="/represented-quantity/AS2/SC1"', page)
+        self.assertIn('href="/represented-quantity/AS2/SC2"', page)
 
     def test_unknown_ids_return_404_page(self):
-        for url in ("/aspect/AS999", "/scale/SC999/", "/unit/UN999/", "/quantity-object/AS2/SC999",
+        for url in ("/aspect/AS999", "/scale/SC999/", "/unit/UN999/", "/represented-quantity/AS2/SC999",
+                    "/quantity/QU999",
                     "/measurand/Nope/", "/measurand/Nope/export/xml", "/measurand/Nope/json",
                     "/kcdbcmc/999/export/json", "/kcdbcmc/abc/export/json", "/no/such/page"):
             with self.subTest(url=url):
@@ -114,11 +138,19 @@ class MainRoutesTest(unittest.TestCase):
         response = self.get("/measurand/MeasureMass/export/xml")
         self.assertEqual(response.mimetype, "text/xml")
         self.assertIn(b"Measure.Mass", response.data)
+        # The result's UOM quantity and M-Layer aspect + quantity (mtc:Result).
+        result = xmltodict.parse(response.data)["mtc:Taxon"]["mtc:Result"]
+        self.assertEqual(result["uom:Quantity"], {"@name": "mass"})
+        self.assertEqual(result["mtc:mLayer"],
+                         {"@aspect": "mass", "@id": "AS2", "@quantity": "mass", "@quantityId": "QU87"})
 
     def test_measurand_json(self):
         data = self.get("/measurand/MeasureMass/json").get_json()
         self.assertEqual(data["id"], "MeasureMass")
         self.assertEqual(data["result_aspect_id"], "AS2")
+        self.assertEqual(data["result_quantity_id"], "QU87")
+        self.assertEqual(data["result_uom_quantity"], "mass")
+        self.assertEqual(data["parameters"][0]["uom_quantity"], "length")
         self.assertEqual([p["name"] for p in data["parameters"]], ["Length"])
         self.assertEqual(data["external_references"][0]["reference_url"], "https://example.org/")
 
@@ -142,19 +174,20 @@ class MainRoutesTest(unittest.TestCase):
     def test_measurand_editor_get(self):
         self.assertIn("MeasureMass", self.text("/measurand/editor"))
 
-    def test_measurand_editor_post_generates_xml_without_saving(self):
+    def editor_form(self, **overrides):
         form = {
             "existing_measurand_id": "",
             "id": "MeasureNewThing",
             "name": "Measure.NewThing",
             "definition": "A new measurand.",
             "result": "NewThing",
-            "result_quantity": "mass",
+            "result_uom_quantity": "mass",
             "result_aspect_id": "AS2",
+            "result_quantity_id": "QU87",
             "discipline_id": "",
             "processtype": "Measure",
             "parameters-0-name": "Length",
-            "parameters-0-quantity": "length",
+            "parameters-0-uom_quantity": "length",
             "parameters-0-aspect_id": "AS3",
             "parameters-0-definition": "A length.",
             "external_references-0-category_name": "Example",
@@ -162,13 +195,28 @@ class MainRoutesTest(unittest.TestCase):
             "external_references-0-reference_name": "Ref",
             "external_references-0-reference_url": "https://example.org/",
         }
-        response = self.client.post("/measurand/editor", data=form)
+        form.update(overrides)
+        return form
+
+    def test_measurand_editor_post_generates_xml_without_saving(self):
+        response = self.client.post("/measurand/editor", data=self.editor_form())
         self.assertEqual(response.status_code, 200)
-        page = response.get_data(as_text=True)
+        page = html.unescape(response.get_data(as_text=True))
         self.assertIn("XML generated", page)
         self.assertIn("Measure.NewThing", page)
+        # Editor fields reach the export (the editor and the export use the same result_* fields).
+        self.assertIn('<uom:Quantity name="mass"', page)
+        self.assertIn('<mtc:mLayer aspect="mass" id="AS2" quantity="mass" quantityId="QU87"', page)
         with self.app.app_context():
             self.assertIsNone(get_session().get(MeasurandTaxon, "MeasureNewThing"))
+
+    def test_measurand_editor_rejects_quantity_not_on_aspect(self):
+        # QU87 (mass) is not associated with AS3 in M-Layer.
+        response = self.client.post("/measurand/editor", data=self.editor_form(result_aspect_id="AS3"))
+        self.assertEqual(response.status_code, 200)
+        page = html.unescape(response.get_data(as_text=True))
+        self.assertNotIn("XML generated", page)
+        self.assertIn("QU87 is not a quantity of aspect AS3", page)
 
     # -- method and crawler policy --------------------------------------------
 

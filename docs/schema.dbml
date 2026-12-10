@@ -1,0 +1,363 @@
+Project {
+  database_type: 'SQLite normalized'
+}
+
+Table "administrative" {
+  "id" varchar(10) [pk, not null]
+  "mii_comment" text
+}
+
+Table "aspect" {
+  "id" varchar(100) [pk, not null]
+  "ml_name" varchar(100)
+  "name" varchar(100) [not null]
+  "symbol" varchar(100)
+}
+
+Table "aspect_quantity" {
+  "aspect_id" varchar(100) [not null]
+  "quantity_id" varchar(100) [not null]
+
+  indexes {
+    ("aspect_id", "quantity_id") [pk]
+  }
+}
+
+Table "classifiertag_table" {
+  "id" serial [pk]
+  "name" varchar(50)
+  "type" varchar(50)
+
+  indexes {
+    ("id") [name: "ix_classifiertag_table_id"]
+  }
+}
+
+Table "conversion_cast" {
+  "id" serial [pk]
+  "is_cast" bool [not null]
+  "src_scale_id" varchar(100) [not null]
+  "dst_scale_id" varchar(100) [not null]
+  "src_aspect_id" varchar(100) [not null]
+  "dst_aspect_id" varchar(100) [not null]
+  "transform_id" varchar(100) [not null]
+  "parameters" text
+}
+
+Table "dimension" {
+  "id" varchar(100) [pk, not null]
+  "formal_system_id" varchar(100)
+  "systematic_scale_id" varchar(100)
+  "exponents" varchar(100)
+}
+
+Table "discipline" {
+  "id" serial [pk]
+  "label" varchar(50)
+
+  indexes {
+    ("id") [name: "ix_discipline_id"]
+  }
+}
+
+Table "domain" {
+  "id" serial [pk]
+  "label" varchar(10)
+  "title" varchar(50)
+  "description" text
+  "title_fr" varchar(50)
+  "description_fr" text
+
+  indexes {
+    ("id") [name: "ix_domain_id"]
+  }
+}
+
+Table "external_reference" {
+  "id" serial [pk]
+  "category_name" varchar(50)
+  "category_value" varchar(50)
+  "reference_name" varchar(50)
+  "reference_url" varchar(100)
+  "measurandtaxon_id" text
+
+  indexes {
+    ("id") [name: "ix_external_reference_id"]
+  }
+}
+
+Table "kcdb_classifier_map" {
+  "kcdbcmc_id" int [not null]
+  "classifiertag_id" int [not null]
+
+  indexes {
+    ("kcdbcmc_id", "classifiertag_id") [pk]
+  }
+}
+
+Table "kcdb_measurand_map" {
+  "kcdbcmc_id" int [not null]
+  "measurandtaxon_id" text [not null]
+
+  indexes {
+    ("kcdbcmc_id", "measurandtaxon_id") [pk]
+  }
+}
+
+Table "kcdbarea" {
+  "id" serial [pk]
+  "label" varchar(200) [not null]
+  "value" text [not null]
+}
+
+Table "kcdbbranch" {
+  "id" serial [pk]
+  "label" varchar(200) [not null]
+  "value" text [not null]
+}
+
+Table "kcdbcmc" {
+  "id" serial [pk]
+  "kcdbCode" varchar(50) [not null]
+  "baseUnit" text [not null]
+  "uncertaintyBaseUnit" text [not null]
+  "internationalStandard" text
+  "comments" text [not null]
+  "area_id" int
+  "branch_id" int
+  "service_id" int
+  "subservice_id" int
+  "individualservice_id" int
+  "quantity_id" int
+  "instrument_id" int
+  "instrumentmethod_id" int
+}
+
+Table "kcdbindividualservice" {
+  "id" serial [pk]
+  "label" varchar(200) [not null]
+  "value" text [not null]
+}
+
+Table "kcdbinstrument" {
+  "id" serial [pk]
+  "label" varchar(200)
+  "value" text [not null]
+
+  indexes {
+    ("id") [name: "ix_kcdbinstrument_id"]
+  }
+}
+
+Table "kcdbinstrumentmethod" {
+  "id" serial [pk]
+  "label" varchar(200)
+  "value" text [not null]
+
+  indexes {
+    ("id") [name: "ix_kcdbinstrumentmethod_id"]
+  }
+}
+
+Table "kcdbparameter" {
+  "id" serial [pk]
+  "name" text
+  "value" text
+  "kcdbcmc_id" int
+
+  indexes {
+    ("id") [name: "ix_kcdbparameter_id"]
+  }
+}
+
+Table "kcdbquantity" {
+  "id" serial [pk]
+  "label" varchar(200)
+  "value" text [not null]
+}
+
+Table "kcdbservice" {
+  "id" serial [pk]
+  "label" varchar(200) [not null]
+  "value" text [not null]
+}
+
+Table "kcdbserviceclass" {
+  "id" varchar(50) [pk, not null]
+  "area_id" varchar(10)
+  "area" varchar(50)
+  "branch_id" varchar(20)
+  "branch" varchar(50)
+  "service" varchar(200)
+  "subservice" varchar(200)
+  "individualservice" varchar(200)
+}
+
+Table "kcdbsubservice" {
+  "id" serial [pk]
+  "label" varchar(200) [not null]
+  "value" text [not null]
+}
+
+Table "measurandtaxon" {
+  "id" text [pk, not null]
+  "name" varchar(50) [not null]
+  "definition" text
+  "deprecated" bool [not null]
+  "replacement" varchar(50) [not null]
+  "processtype" varchar(10) [not null]
+  "qualifier" varchar(50) [not null]
+  "result" varchar(50) [not null]
+  "result_uom_quantity" varchar(50)
+  "result_aspect_id" varchar(100)
+  "result_quantity_id" varchar(100)
+  "discipline_id" int
+}
+
+Table "node" {
+  "id" varchar(50) [pk, not null]
+  "parent_id" varchar(50)
+}
+
+Table "parameter" {
+  "id" serial [pk]
+  "measurandtaxon_id" text
+  "name" varchar(50) [not null]
+  "uom_quantity" varchar(50)
+  "definition" text
+  "optional" bool [not null]
+  "aspect_id" varchar(100)
+  "quantity_id" varchar(100)
+
+  indexes {
+    ("id") [name: "ix_parameter_id"]
+  }
+}
+
+Table "quantity" {
+  "id" varchar(100) [pk, not null]
+  "ml_name" varchar(100)
+  "name" varchar(200) [not null]
+  "symbol" varchar(200)
+  "sources" json
+  "alternative_names" json
+  "alternative_symbols" json
+  "cordra_id" varchar(255) [unique]
+}
+
+Table "quantityvalue_table" {
+  "id" serial [pk]
+  "name" varchar(50)
+
+  indexes {
+    ("id") [name: "ix_quantityvalue_table_id"]
+  }
+}
+
+Table "reference" {
+  "id" varchar(100) [pk, not null]
+  "ml_name" varchar(100)
+  "name" varchar(100)
+  "symbol" varchar(100)
+  "sources" json
+}
+
+Table "represented_quantity" {
+  "aspect_id" varchar(100) [not null]
+  "scale_id" varchar(100) [not null]
+  "name" varchar(100)
+  "symbol" varchar(100)
+  "sources" json
+  "display_name" varchar(200)
+  "display_symbol" varchar(200)
+  "cordra_id" varchar(255) [unique]
+
+  indexes {
+    ("aspect_id", "scale_id") [pk]
+  }
+}
+
+Table "scale" {
+  "id" varchar(100) [pk, not null]
+  "ml_name" varchar(100)
+  "name" varchar(100)
+  "symbol" varchar(100)
+  "scale_type" varchar(100) [not null]
+  "unit_id" varchar(100)
+  "root_scale_id" varchar(100)
+  "scale_factor" varchar(100)
+  "in_point_reference_id" varchar(100)
+  "bi_point_l_reference_id" varchar(100)
+  "bi_point_h_reference_id" varchar(100)
+  "system_dimensions_id" varchar(100)
+  "is_systematic" bool
+  "is_special" bool
+  "is_augmented" bool
+  "system_id" varchar(100)
+  "sources" json
+}
+
+Table "system" {
+  "id" varchar(100) [pk, not null]
+  "ml_name" varchar(100)
+  "symbol" varchar(100) [not null]
+  "n" int
+  "basis" varchar(200)
+  "sources" json
+}
+
+Table "transform" {
+  "id" varchar(100) [pk, not null]
+  "ml_name" varchar(100)
+  "py_function" text
+  "py_names_in_scope" text
+  "comments" text
+}
+
+Table "unit" {
+  "id" varchar(100) [pk, not null]
+  "ml_name" varchar(100)
+  "name" varchar(100)
+  "symbol" varchar(100)
+  "sources" json
+}
+
+Ref: "aspect_quantity"."quantity_id" > "quantity"."id"
+Ref: "aspect_quantity"."aspect_id" > "aspect"."id"
+Ref: "conversion_cast"."transform_id" > "transform"."id"
+Ref: "conversion_cast"."dst_aspect_id" > "aspect"."id"
+Ref: "conversion_cast"."src_aspect_id" > "aspect"."id"
+Ref: "conversion_cast"."dst_scale_id" > "scale"."id"
+Ref: "conversion_cast"."src_scale_id" > "scale"."id"
+Ref: "dimension"."systematic_scale_id" > "scale"."id"
+Ref: "dimension"."formal_system_id" > "system"."id"
+Ref: "external_reference"."measurandtaxon_id" > "measurandtaxon"."id"
+Ref: "kcdb_classifier_map"."classifiertag_id" > "classifiertag_table"."id"
+Ref: "kcdb_classifier_map"."kcdbcmc_id" > "kcdbcmc"."id"
+Ref: "kcdb_measurand_map"."measurandtaxon_id" > "measurandtaxon"."id"
+Ref: "kcdb_measurand_map"."kcdbcmc_id" > "kcdbcmc"."id"
+Ref: "kcdbcmc"."instrumentmethod_id" > "kcdbinstrumentmethod"."id"
+Ref: "kcdbcmc"."instrument_id" > "kcdbinstrument"."id"
+Ref: "kcdbcmc"."quantity_id" > "kcdbquantity"."id"
+Ref: "kcdbcmc"."individualservice_id" > "kcdbindividualservice"."id"
+Ref: "kcdbcmc"."subservice_id" > "kcdbsubservice"."id"
+Ref: "kcdbcmc"."service_id" > "kcdbservice"."id"
+Ref: "kcdbcmc"."branch_id" > "kcdbbranch"."id"
+Ref: "kcdbcmc"."area_id" > "kcdbarea"."id"
+Ref: "kcdbparameter"."kcdbcmc_id" > "kcdbcmc"."id"
+Ref: "measurandtaxon"."discipline_id" > "discipline"."id"
+Ref: "measurandtaxon"."result_quantity_id" > "quantity"."id"
+Ref: "measurandtaxon"."result_aspect_id" > "aspect"."id"
+Ref: "node"."parent_id" > "node"."id"
+Ref: "parameter"."quantity_id" > "quantity"."id"
+Ref: "parameter"."aspect_id" > "aspect"."id"
+Ref: "parameter"."measurandtaxon_id" > "measurandtaxon"."id"
+Ref: "represented_quantity"."scale_id" > "scale"."id"
+Ref: "represented_quantity"."aspect_id" > "aspect"."id"
+Ref: "scale"."system_id" > "system"."id"
+Ref: "scale"."system_dimensions_id" > "dimension"."id"
+Ref: "scale"."bi_point_h_reference_id" > "reference"."id"
+Ref: "scale"."bi_point_l_reference_id" > "reference"."id"
+Ref: "scale"."in_point_reference_id" > "reference"."id"
+Ref: "scale"."root_scale_id" > "scale"."id"
+Ref: "scale"."unit_id" > "unit"."id"

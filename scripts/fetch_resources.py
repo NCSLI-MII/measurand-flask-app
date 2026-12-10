@@ -9,8 +9,8 @@ GitHub source tarball::
 
     "m-layer": {
       "repo": "NCSLI-MII/m-layer",
-      "tag": "v1.1.0",
-      "url": "https://github.com/NCSLI-MII/m-layer/archive/refs/tags/v1.1.0.tar.gz",
+      "tag": "v2.0.0",
+      "url": "https://github.com/NCSLI-MII/m-layer/archive/refs/tags/v2.0.0.tar.gz",
       "files": {"source/json/manifest.json": "<sha256>", ...},   # pinned file contents
       "manifests": ["source/json/manifest.json"],                # m-layer style manifests
       "paths": {"json_dir": "source/json", ...}                  # named paths for consumers

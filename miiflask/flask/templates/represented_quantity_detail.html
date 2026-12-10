@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h1 class="title">{% block title %} Represented quantity: {{ represented_quantity.display_name }} {% endblock %}</h1>
+    <div class="content">
+        <div id="qo">
+            <a href="{{ url_for('api.api_represented_quantity', aspect_id=represented_quantity.aspect_id, scale_id=represented_quantity.scale_id) }}">JSON</a> |
+            <a href="{{ url_for('api.api_represented_quantity_cordra_content', aspect_id=represented_quantity.aspect_id, scale_id=represented_quantity.scale_id) }}">Cordra content</a></br>
+            <b>Aspect: </b> <a href="{{ url_for('main.aspect', aspect_id=represented_quantity.aspect.id) }}">{{ represented_quantity.aspect.id }}: {{ represented_quantity.aspect.name }}</a> </br>
+            <b>Scale: </b> <a href="{{ url_for('main.scale', scale_id=represented_quantity.scale.id) }}">{{ represented_quantity.scale.id }}: {{ represented_quantity.scale.name or represented_quantity.scale.unit_label }}</a> </br>
+            {% if represented_quantity.sources %}<b>Sources: </b> {{ represented_quantity.sources | linkify }} </br>{% endif %}
+            <b>Quantities: </b>
+            {% for q in represented_quantity.quantities %}<a href="{{ url_for('main.quantity', quantity_id=q.id) }}">{{ q.id }}: {{ q.name }}</a>{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}
+            </br>
+            {% if represented_quantity.cordra_id %}<b>Cordra id: </b> {{ represented_quantity.cordra_id }} </br>{% endif %}
+        </div>
+    </div>
+    <div id="graph"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/viz.js@2.1.2/viz.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/viz.js@2.1.2/full.render.js"></script>
+
+    <script>
+
+    const dot = `{{ graph | safe }}`;
+
+    const viz = new Viz();
+
+    viz.renderSVGElement(dot)
+    .then(function(element) {
+        document.getElementById("graph").appendChild(element);
+    })
+    .catch(error => console.error(error));
+
+    </script>
+{% endblock %}

@@ -34,7 +34,7 @@ SEEDER_EXCLUDE = {"miiflask/mappers/compare.py"}
 KCDB_DIR = "resources/kcdb"
 
 # Tables that must be non-empty after a successful seed.
-REQUIRED_TABLES = ["aspect", "scale", "unit", "conversion_cast", "quantityobject_table", "measurandtaxon",
+REQUIRED_TABLES = ["aspect", "quantity", "scale", "unit", "conversion_cast", "represented_quantity", "measurandtaxon",
                    "kcdbcmc"]
 
 
