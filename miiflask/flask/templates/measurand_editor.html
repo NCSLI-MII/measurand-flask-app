@@ -279,33 +279,6 @@
 </div>
 
 <script>
-document.addEventListener("DOMContentLoaded", function () {
-    const existingSelect = document.querySelector("[name='existing_measurand_id']");
-
-    if (!existingSelect) {
-        return;
-    }
-
-    existingSelect.addEventListener("change", function () {
-        const measurandId = existingSelect.value;
-
-        if (!measurandId) {
-            return;
-        }
-
-        fetch(`/measurand/${measurandId}/json`)
-            .then(response => response.json())
-            .then(data => {
-                populateMeasurandForm(data);
-            })
-            .catch(error => {
-                console.error("Could not load measurand:", error);
-            });
-    });
-});
-</script>
-
-<script> 
 function setField(name, value) {
     const field = document.querySelector(`[name="${name}"]`);
 
@@ -405,7 +378,11 @@ function populateParameters(parameters) {
 </script>
 
 <script>
-const measurandJsonUrlTemplate = "{{ url_for('main.measurand_json', measurand_id=0) }}";
+{# Built from parts: crawlers that scan scripts fetch URL-like literals (a placeholder id or a
+   template string) as links and get 404s. Kept as a Jinja comment so it is not in the page. #}
+function measurandJsonUrl(measurandId) {
+    return [{{ request.script_root | tojson }}, "measurand", encodeURIComponent(measurandId), "json"].join("/");
+}
 </script>
 
 <script>
@@ -426,7 +403,7 @@ function initialiseMeasurandSelects(scope) {
                     if (!value) {
                         return;
                     }
-                    const url = measurandJsonUrlTemplate.replace("0", value);
+                    const url = measurandJsonUrl(value);
                     console.log("Fetching measurand URL:", url);
                     fetch(url)
                         .then(function (response) {

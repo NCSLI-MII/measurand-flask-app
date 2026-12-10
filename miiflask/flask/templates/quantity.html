@@ -1,46 +1,46 @@
 {% extends 'base.html' %}
-{% from '_taxonomy_refs.html' import taxonomy_refs %}
 
 {% block content %}
 <h1 class="title">{% block title %} Quantity: {{ quantity.name }} {% endblock %}</h1>
 <div class="content">
-    <a href="{{ url_for('api.api_quantity', quantity_id=quantity.id) }}">JSON</a> |
-    <a href="{{ url_for('api.api_quantity_cordra_content', quantity_id=quantity.id) }}">Cordra content</a></br>
-    <b>Identifier: </b> {{ quantity.id }} </br>
-    <b>Name: </b> {{ quantity.name }} </br>
-    {% if quantity.symbol %}<b>Symbol: </b> {{ quantity.symbol }} </br>{% endif %}
-    {% if quantity.alternative_names %}<b>Alternative names: </b> {{ quantity.alternative_names | join(', ') }} </br>{% endif %}
-    {% if quantity.alternative_symbols %}<b>Alternative symbols: </b> {{ quantity.alternative_symbols | join(', ') }} </br>{% endif %}
-    {% if quantity.sources %}<b>Sources: </b> {{ quantity.sources | linkify }} </br>{% endif %}
-    {% if quantity.cordra_id %}<b>Cordra id: </b> {{ quantity.cordra_id }} </br>{% endif %}
-    <b>Aspects: </b>
-    {% for a in quantity.aspects %}<a href="{{ url_for('main.aspect', aspect_id=a.id) }}">{{ a.id }}: {{ a.name }}</a>{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}
-    </br>
-    {{ taxonomy_refs(quantity) }}
+    <div class="quantity w-100">
+        <a href="{{ url_for('api.api_quantity', quantity_id=quantity.id) }}">JSON</a> |
+        <a href="{{ url_for('api.api_quantity_cordra_content', quantity_id=quantity.id) }}">Cordra content</a><br>
+        <b>Identifier: </b> {{ quantity.id }} <br>
+        <b>Name: </b> {{ quantity.name }} <br>
+        {% if quantity.symbol %}<b>Symbol: </b> {{ quantity.symbol }} <br>{% endif %}
+        {% if quantity.alternative_names %}<b>Alternative names: </b> {{ quantity.alternative_names | join(', ') }} <br>{% endif %}
+        {% if quantity.alternative_symbols %}<b>Alternative symbols: </b> {{ quantity.alternative_symbols | join(', ') }} <br>{% endif %}
+        {% if quantity.sources %}<b>Sources: </b> {{ quantity.sources | linkify }} <br>{% endif %}
+        {% if quantity.cordra_id %}<b>Cordra id: </b> {{ quantity.cordra_id }} <br>{% endif %}
+        <b>Aspects: </b>
+        {% for a in quantity.aspects %}<a href="{{ url_for('main.aspect', aspect_id=a.id) }}">{{ a.id }}: {{ a.name }}</a>{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}
+        <br>
 
-    <h2>Represented quantities</h2>
-    <p>Aspect-scale pairs that can express values of this quantity.</p>
-    <table class="table">
-        <thead>
-            <tr>
-                <th>Name</th>
-                <th>Symbol</th>
-                <th>Scale type</th>
-                <th>Unit</th>
-                <th>Details</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for rq in quantity.represented_quantities %}
-            <tr>
-                <td>{{ rq.display_name }}</td>
-                <td>{{ rq.display_symbol or '' }}</td>
-                <td>{{ rq.scale.scale_type }}</td>
-                <td>{{ rq.scale.unit_label }}</td>
-                <td><a href="{{ url_for('main.represented_quantity_detail', aspect_id=rq.aspect_id, scale_id=rq.scale_id) }}">Details</a></td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+        <h2>Represented quantities</h2>
+        <p>Aspect-scale pairs that can express values of this quantity.</p>
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Symbol</th>
+                    <th>Scale type</th>
+                    <th>Unit</th>
+                    <th>Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rq in quantity.represented_quantities %}
+                <tr>
+                    <td>{{ rq.display_name }}</td>
+                    <td>{{ rq.display_symbol or '' }}</td>
+                    <td>{{ rq.scale.scale_type }}</td>
+                    <td>{{ rq.scale.unit_label }}</td>
+                    <td><a href="{{ url_for('main.represented_quantity_detail', aspect_id=rq.aspect_id, scale_id=rq.scale_id) }}">Details</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 </div>
 {% endblock %}

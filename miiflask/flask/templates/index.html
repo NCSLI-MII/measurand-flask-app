@@ -1,164 +1,142 @@
 {% extends 'base.html' %}
 
 {% block content %}
+<div class="w-100">
 
-
-<div class="container-fluid px-3 px-md-4">
+    <div class="mb-4">
+        <h1 class="h3 mb-2">Find a quantity and how its values are expressed</h1>
+        <p class="text-muted mb-0">
+            <span class="badge rounded-pill bg-primary">1</span> Search for a <b>quantity</b> (e.g. voltage, mass density).
+            <span class="badge rounded-pill bg-primary ms-2">2</span> Its page lists the <b>represented quantities</b>:
+            the aspect, scale type and unit that values can be expressed in.
+            Or search represented quantities directly by unit name or symbol.
+        </p>
+    </div>
 
     <div class="row g-4 mb-4">
 
-        <div class="col-12 col-lg-6">
-            <div class="card h-100">
+        <div class="col-12 col-lg-4">
+            <div class="card h-100 border-primary">
                 <div class="card-body">
-
-                    <h5 class="card-title">Represented quantities</h5>
-
-                    <input class="form-control mb-3"
-                           id="quantitySearch"
-                           placeholder="Search quantities">
-
-                    <div class="list-group metadata-list" id="quantityList">
-                         {% for qo in quantities %}   
-                        <a class="list-group-item list-group-item-action"
-                               href="{{ url_for('main.represented_quantity_detail', aspect_id=qo.aspect_id, scale_id=qo.scale_id) }}">
-                                {{ qo.display_name }}
-                            </a>
-                            {% endfor %}
-                    </div>
-
-                </div>
-            </div>
-        </div>
-
-        <div class="col-12 col-lg-6">
-            <div class="card h-100">
-                <div class="card-body">
-
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h5 class="card-title mb-0">Measurand Taxons</h5>
-                        <a class="btn btn-sm btn-outline-primary"
-                           href="{{ url_for('main.measurand_editor') }}">
-                            Measurand editor
-                        </a>
+                        <h2 class="h5 card-title mb-0">
+                            <span class="badge rounded-pill bg-primary me-1">1</span> Quantities
+                        </h2>
+                        <span class="badge bg-light text-dark border" id="quantityCount">{{ quantities | length }}</span>
                     </div>
+                    <input class="form-control mb-3 index-search" id="quantitySearch" type="search"
+                           data-list="quantityList" data-count="quantityCount" autofocus
+                           placeholder="Name or alternative name" aria-label="Search quantities">
+                    <div class="list-group metadata-list" id="quantityList">
+{# List items start at column 0: indentation is repeated per row and dominated the page size. #}
+{% for q in quantities %}
+<a class="list-group-item list-group-item-action" href="{{ url_for('main.quantity', quantity_id=q.id) }}"
+ data-search="{{ ([q.name] + (q.alternative_names or []) + q.aspects | map(attribute='name') | list) | join(' ') | lower }}">
+<div class="d-flex justify-content-between align-items-start"><span class="fw-semibold">{{ q.name }}</span>
+<span class="badge bg-secondary ms-2" title="Represented quantities">{{ rq_counts.get(q.id, 0) }}</span></div>
+<small class="text-muted">{% if q.alternative_names %}also: {{ q.alternative_names | join(', ') }} · {% endif %}aspect: {{ q.aspects | map(attribute='name') | join(', ') or 'none' }}</small>
+</a>
+{% endfor %}
+                    </div>
+                    <p class="text-muted small mt-2 mb-0 d-none" data-empty="quantityList">No matching quantities.</p>
+                </div>
+            </div>
+        </div>
 
-                    <input class="form-control mb-3"
-                           id="measurandSearch"
-                           placeholder="Search taxons">
+        <div class="col-12 col-lg-5">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h2 class="h5 card-title mb-0">
+                            <span class="badge rounded-pill bg-primary me-1">2</span> Represented quantities
+                        </h2>
+                        <span class="badge bg-light text-dark border" id="rqCount">{{ represented_quantities | length }}</span>
+                    </div>
+                    <input class="form-control mb-3 index-search" id="rqSearch" type="search"
+                           data-list="rqList" data-count="rqCount"
+                           placeholder="Quantity, unit name or symbol (e.g. kPa)" aria-label="Search represented quantities">
+                    <div class="list-group metadata-list" id="rqList">
+{% for rq in represented_quantities %}{% set unit = rq.scale.unit if rq.scale else None %}
+<a class="list-group-item list-group-item-action" href="{{ url_for('main.represented_quantity_detail', aspect_id=rq.aspect_id, scale_id=rq.scale_id) }}"
+ data-search="{{ [rq.display_name, rq.display_symbol, rq.aspect.name if rq.aspect else '', unit.name if unit else '', unit.symbol if unit else ''] | select | join(' ') | lower }}">
+<div class="d-flex justify-content-between align-items-start"><span>{{ rq.display_name }}</span>
+{% if rq.scale %}<span class="badge bg-info text-dark ms-2">{{ rq.scale.scale_type }}</span>{% endif %}</div>
+<small class="text-muted">aspect: {{ rq.aspect.name if rq.aspect else '—' }} · unit: {% if unit %}{{ unit.name or unit.symbol }}{% if unit.name and unit.symbol %} ({{ unit.symbol }}){% endif %}{% else %}none{% endif %}</small>
+</a>
+{% endfor %}
+                    </div>
+                    <p class="text-muted small mt-2 mb-0 d-none" data-empty="rqList">No matching represented quantities.</p>
+                </div>
+            </div>
+        </div>
 
+        <div class="col-12 col-lg-3">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h2 class="h5 card-title mb-0">Measurand taxa</h2>
+                        <span class="badge bg-light text-dark border" id="measurandCount">{{ measurands | length }}</span>
+                    </div>
+                    <input class="form-control mb-3 index-search" id="measurandSearch" type="search"
+                           data-list="measurandList" data-count="measurandCount"
+                           placeholder="Taxon or discipline" aria-label="Search measurand taxa">
                     <div class="list-group metadata-list" id="measurandList">
-                        {% for m in measurands %}    
-                        <a class="list-group-item list-group-item-action"
-                               href="{{ url_for('main.measurand', measurand_id=m.id) }}">
-                                {{ m.name }}
-                            </a>
-                            {% endfor %}
+{% for m in measurands %}
+<a class="list-group-item list-group-item-action" href="{{ url_for('main.measurand', measurand_id=m.id) }}"
+ data-search="{{ [m.name, m.discipline.label if m.discipline else '', m.result_quantity.name if m.result_quantity else ''] | select | join(' ') | lower }}">
+<span>{{ m.name }}</span><br>
+<small class="text-muted">{{ m.discipline.label if m.discipline and m.discipline.label else '' }}{% if m.result_quantity %} · {{ m.result_quantity.name }}{% elif m.result_aspect %} · {{ m.result_aspect.name }}{% endif %}</small>
+</a>
+{% endfor %}
                     </div>
-
+                    <p class="text-muted small mt-2 mb-0 d-none" data-empty="measurandList">No matching taxa.</p>
+                    <a class="btn btn-sm btn-outline-primary mt-3" href="{{ url_for('main.measurand_editor') }}">Measurand editor</a>
                 </div>
             </div>
         </div>
 
     </div>
 
-
-
-    <div class="row g-4 mb-4">
-
-        <div class="col-12 col-lg-6">
-            <div class="card h-100">
-                <div class="card-body">
-
-                    <h5 class="card-title">Quantity aspects</h5>
-
-                    <input class="form-control mb-3"
-                           id="aspectSearch"
-                           placeholder="Search quantity aspects">
-
-                    <div class="list-group metadata-list" id="aspectList">
-                         {% for a in aspects %}   
-                        <a class="list-group-item list-group-item-action"
-                               href="{{ url_for('main.aspect', aspect_id=a.id) }}">
-                                {{ a.name }}
-                            </a>
-                            {% endfor %}
-                    </div>
-
-                </div>
-            </div>
-        </div>
-        
-        <div class="col-12 col-lg-6">
-            <div class="card h-100">
-                <div class="card-body">
-
-                    <h5 class="card-title">Measurement scales</h5>
-
-                    <input class="form-control mb-3"
-                           id="scaleSearch"
-                           placeholder="Search scales">
-
-                    <div class="list-group metadata-list" id="scaleList">
-                         {% for s in scales %}   
-                        <a class="list-group-item list-group-item-action"
-                               href="{{ url_for('main.scale', scale_id=s.id) }}">
-                                {{ s.unit_label }}
-                            </a>
-                            {% endfor %}
-                    </div>
-
-                </div>
-            </div>
+    <div class="card mb-4">
+        <div class="card-body py-3">
+            <span class="me-2 text-muted">Full catalogues:</span>
+            <a class="btn btn-sm btn-outline-secondary me-1 mb-1" href="{{ url_for('main.quantities') }}">Quantities</a>
+            <a class="btn btn-sm btn-outline-secondary me-1 mb-1" href="{{ url_for('main.represented_quantities') }}">Represented quantities</a>
+            <a class="btn btn-sm btn-outline-secondary me-1 mb-1" href="{{ url_for('main.aspects') }}">Aspects</a>
+            <a class="btn btn-sm btn-outline-secondary me-1 mb-1" href="{{ url_for('main.scales') }}">Scales</a>
+            <a class="btn btn-sm btn-outline-secondary me-1 mb-1" href="{{ url_for('main.taxonomy') }}">Measurand taxonomy</a>
+            <a class="btn btn-sm btn-outline-secondary me-1 mb-1" href="{{ url_for('main.kcdbcmcs') }}">KCDB CMCs</a>
         </div>
     </div>
+
 </div>
+
 <script>
 document.addEventListener("DOMContentLoaded", function () {
-    function filterList(inputId, listId) {
-        const input = document.getElementById(inputId);
-        const list = document.getElementById(listId);
+    document.querySelectorAll(".index-search").forEach(function (input) {
+        const list = document.getElementById(input.dataset.list);
+        const count = document.getElementById(input.dataset.count);
+        const empty = document.querySelector(`[data-empty="${input.dataset.list}"]`);
+        const items = Array.from(list.querySelectorAll("a"));
+        const total = items.length;
 
-        if (!input || !list) {
-            return;
+        function filter() {
+            // Every word must match (in any order): "pressure kpa", "mass density".
+            const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+            let shown = 0;
+            items.forEach(function (item) {
+                const text = item.dataset.search || item.textContent.toLowerCase();
+                const match = words.every(w => text.includes(w));
+                item.classList.toggle("d-none", !match);
+                if (match) shown += 1;
+            });
+            count.textContent = words.length ? `${shown} of ${total}` : `${total}`;
+            empty.classList.toggle("d-none", shown > 0);
         }
 
-        const filter = input.value.toLowerCase();
-        const items = list.querySelectorAll("a");
-
-        items.forEach(function (item) {
-            const txt = item.textContent.toLowerCase();
-            item.style.display = txt.includes(filter) ? "" : "none";
-        });
-    }
-
-    const filters = [
-        ["aspectSearch", "aspectList"],
-        ["scaleSearch", "scaleList"],
-        ["measurandSearch", "measurandList"],
-        ["quantitySearch", "quantityList"],
-    ];
-
-    filters.forEach(function ([inputId, listId]) {
-        const input = document.getElementById(inputId);
-
-        if (!input) {
-            return;
-        }
-
-        input.addEventListener("keyup", function () {
-            filterList(inputId, listId);
-        });
-
-        // Optional: also catch paste, clear, autocomplete, etc.
-        input.addEventListener("input", function () {
-            filterList(inputId, listId);
-        });
+        input.addEventListener("input", filter);
+        filter();  // a value restored by the browser (back navigation)
     });
 });
 </script>
-
 {% endblock %}
-
-
-
-

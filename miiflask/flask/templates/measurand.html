@@ -4,7 +4,7 @@
 <h1 class="title">{% block title %} Measurand: {{ measurand.name }} {% endblock %}</h1>
     <div class="content">
         <div class="measurand">
-            <a href="{{ url_for('main.measurand_export_xml', measurand_id=measurand.id) }}">XML</a></td>
+            <a href="{{ url_for('main.measurand_xml', measurand_id=measurand.id) }}">XML</a> |
             <a href="{{ url_for('api.api_measurand', measurand_id=measurand.id) }}">JSON</a></td>
             </br>
             <b>Taxon:</b> {{ measurand.name }} </br>
