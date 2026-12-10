@@ -4,6 +4,7 @@ production.
 """
 
 import importlib
+import importlib.util
 import os
 import sys
 import unittest
@@ -79,6 +80,27 @@ class ApiWritesGateTest(unittest.TestCase):
         self.assertIn("api_writes", app.blueprints)
         # Unknown quantity in an empty database: the route exists and answers 404.
         self.assertEqual(app.test_client().patch(PATCH_URL, json={"cordra_id": "x"}).status_code, 404)
+
+
+class DatabaseLocationTest(unittest.TestCase):
+    def load_config_module(self, env):
+        """A fresh copy of config.py (class attributes read the environment at import)."""
+        spec = importlib.util.spec_from_file_location("config_copy", app_module.__file__.replace("app.py", "config.py"))
+        module = importlib.util.module_from_spec(spec)
+        with mock.patch.dict(os.environ, env, clear=True):
+            spec.loader.exec_module(module)
+        return module
+
+    def test_development_and_production_use_app_data_dir(self):
+        config = self.load_config_module({"APP_DATA_DIR": "/srv/data"})
+        for cls in (config.DevelopmentConfig, config.ProductionConfig):
+            with self.subTest(config=cls.__name__):
+                self.assertEqual(cls.SQLALCHEMY_DATABASE_URI, "sqlite:////srv/data/miiflask.db")
+
+    def test_defaults(self):
+        config = self.load_config_module({})
+        self.assertEqual(config.DevelopmentConfig.SQLALCHEMY_DATABASE_URI, "sqlite:////tmp/miiflask/miiflask.db")
+        self.assertEqual(config.ProductionConfig.SQLALCHEMY_DATABASE_URI, "sqlite:////var/lib/miiflask/miiflask.db")
 
 
 class SecretKeyTest(unittest.TestCase):
