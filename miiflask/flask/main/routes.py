@@ -10,7 +10,7 @@
 """
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
-from flask import abort, flash, jsonify, make_response, render_template, request, url_for
+from flask import abort, flash, jsonify, make_response, redirect, render_template, request, url_for
 from graphviz import Digraph
 
 from miiflask.flask.main.init import bp
@@ -829,6 +829,14 @@ def aspect(aspect_id):
 #    obj = get_or_404(Scale, scale_id)
 #    graph = visualize_model_instance(Scale, obj)
 #    return render_template("scale.html", scale=obj, graph=graph)
+
+
+@bp.route("/quantity-object/<string:aspect_id>/<string:scale_id>")
+def quantity_object_redirect(aspect_id, scale_id):
+    """v0.13.0 URL of the represented-quantity page (QuantityObject, renamed in #176).
+    Permanent redirect so links and crawlers move to the new URL instead of getting 404s;
+    remove once requests for it stop."""
+    return redirect(url_for("main.represented_quantity_detail", aspect_id=aspect_id, scale_id=scale_id), 301)
 
 
 @bp.route("/represented-quantity/<string:aspect_id>/<string:scale_id>")

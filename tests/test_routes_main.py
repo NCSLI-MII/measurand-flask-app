@@ -112,6 +112,13 @@ class MainRoutesTest(unittest.TestCase):
         # SC1 -> (AS3, SC1) is not an aspect-scale pair; the page must still render.
         self.assertIn("mass in gram", self.text("/represented-quantity/AS2/SC1"))
 
+    def test_quantity_object_redirects_to_represented_quantity(self):
+        # v0.13.0 URL: permanent redirect, so crawlers and old links don't get 404s.
+        response = self.get("/quantity-object/AS2/SC1", 301)
+        self.assertEqual(response.headers["Location"], "/represented-quantity/AS2/SC1")
+        self.assertIn("mass in kilogram", self.client.get("/quantity-object/AS2/SC1", follow_redirects=True)
+                      .get_data(as_text=True))
+
     def test_represented_quantity_links_quantities(self):
         page = self.text("/represented-quantity/AS2/SC1")
         self.assertIn('href="/quantity/QU87"', page)
@@ -184,7 +191,12 @@ class MainRoutesTest(unittest.TestCase):
     # -- measurand editor ------------------------------------------------------
 
     def test_measurand_editor_get(self):
-        self.assertIn("MeasureMass", self.text("/measurand/editor"))
+        page = self.text("/measurand/editor")
+        self.assertIn("MeasureMass", page)
+        # No URL-like placeholders in the scripts: crawlers fetch them and get 404s.
+        for placeholder in ("/measurand/0/json", "${measurandId}", "/json`"):
+            self.assertNotIn(placeholder, page)
+        self.assertIn('[\"\", \"measurand\", encodeURIComponent(measurandId), \"json\"]', page)
 
     def editor_form(self, **overrides):
         form = {
