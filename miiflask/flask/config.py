@@ -40,7 +40,11 @@ class TestingConfig(Config):
 class DevelopmentConfig(Config):
     DEBUG = True
     LOG_LEVEL = "DEBUG"
-    SQLALCHEMY_DATABASE_URI = "sqlite:////tmp/miiflask/miiflask.db"
+    # Same database location as production ($APP_DATA_DIR/miiflask.db), with a
+    # local default, so an init.sh-seeded directory runs under either config.
+    APP_DATA_DIR = os.getenv("APP_DATA_DIR", "/tmp/miiflask")
+    DB_PATH = os.path.join(APP_DATA_DIR, "miiflask.db")
+    SQLALCHEMY_DATABASE_URI = "sqlite:///" + DB_PATH
     ENABLE_API_WRITES = True
 
 
