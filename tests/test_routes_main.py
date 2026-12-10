@@ -35,6 +35,12 @@ class MainRoutesTest(unittest.TestCase):
         page = self.text("/")
         for expected in ("mass in kilogram", "Measure.Mass", "mass", "kilogram"):
             self.assertIn(expected, page)
+        # Quantities first (with alternative names in the search text), represented quantities with
+        # their aspect, scale type and unit, measurand taxa, and links to the full catalogues.
+        for expected in ('href="/quantity/QU87"', 'href="/quantity/QU900"', "conventional mass weight mass",
+                         "unit: kilogram (kg)", 'href="/measurand/MeasureMass/"', 'href="/mlayer/aspects/"',
+                         'href="/mlayer/scales/"'):
+            self.assertIn(expected, page)
 
     def test_list_pages(self):
         cases = {
@@ -116,6 +122,12 @@ class MainRoutesTest(unittest.TestCase):
         self.assertIn('href="/aspect/AS2"', page)
         self.assertIn('href="/represented-quantity/AS2/SC1"', page)
         self.assertIn('href="/represented-quantity/AS2/SC2"', page)
+        # Taxonomy references belong on the measurand page, not the quantity or aspect pages.
+        for url in ("/quantity/QU900", "/aspect/AS2"):
+            with self.subTest(url=url):
+                page = self.text(url)
+                self.assertNotIn("Measurand results", page)
+                self.assertNotIn("Measurand parameters", page)
 
     def test_unknown_ids_return_404_page(self):
         for url in ("/aspect/AS999", "/scale/SC999/", "/unit/UN999/", "/represented-quantity/AS2/SC999",

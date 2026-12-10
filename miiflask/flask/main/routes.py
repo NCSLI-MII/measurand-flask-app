@@ -8,7 +8,7 @@
 """
 
 """
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 from flask import abort, flash, jsonify, make_response, render_template, request, url_for
 from graphviz import Digraph
@@ -106,20 +106,32 @@ measurand_schema = MeasurandTaxonSchema()
 
 @bp.route("/")
 def index():
-    #meta = db.session.info
-    #print(meta)
-    session = get_session() 
-    measurands = session.scalars(select(MeasurandTaxon)).all()
-    aspects = session.scalars(select(Aspect)).all()
-    scales = session.scalars(select(Scale)).all()
-    statement = select(RepresentedQuantity).order_by(RepresentedQuantity.display_name)
-    quantities = get_session().scalars(statement).all() 
+    """Start page: find a quantity, then how its values are represented
+    (aspect, scale type, unit); measurand taxa alongside."""
+    session = get_session()
+    quantities = session.scalars(
+        select(Quantity).options(selectinload(Quantity.aspects)).order_by(Quantity.name)).all()
+    # Represented quantities per quantity (through its aspects), without loading them.
+    rq_counts = dict(session.execute(
+        select(AspectQuantity.quantity_id, func.count())
+        .join(RepresentedQuantity, RepresentedQuantity.aspect_id == AspectQuantity.aspect_id)
+        .group_by(AspectQuantity.quantity_id)).all())
+    represented_quantities = session.scalars(
+        select(RepresentedQuantity)
+        .options(selectinload(RepresentedQuantity.aspect),
+                 selectinload(RepresentedQuantity.scale).selectinload(Scale.unit))
+        .order_by(RepresentedQuantity.display_name)).all()
+    measurands = session.scalars(
+        select(MeasurandTaxon)
+        .options(selectinload(MeasurandTaxon.discipline), selectinload(MeasurandTaxon.result_quantity),
+                 selectinload(MeasurandTaxon.result_aspect))
+        .order_by(MeasurandTaxon.name)).all()
     return render_template(
         "index.html",
+        quantities=quantities,
+        rq_counts=rq_counts,
+        represented_quantities=represented_quantities,
         measurands=measurands,
-        aspects=aspects,
-        scales=scales,
-        quantities=quantities
     )
 
 

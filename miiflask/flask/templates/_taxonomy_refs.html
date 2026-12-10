@@ -1,9 +1,0 @@
-{# Measurand taxa whose result or parameters reference an M-Layer aspect or quantity. #}
-{% macro taxonomy_refs(obj) %}
-    <b>Measurand results: </b>
-    {% for m in obj.measurand_results %}<a href="{{ url_for('main.measurand', measurand_id=m.id) }}">{{ m.name }}</a>{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}
-    </br>
-    <b>Measurand parameters: </b>
-    {% for p in obj.parameters %}{% if p.measurandtaxon %}<a href="{{ url_for('main.measurand', measurand_id=p.measurandtaxon.id) }}">{{ p.measurandtaxon.name }}</a> ({{ p.name }}){% else %}{{ p.name }}{% endif %}{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}
-    </br>
-{% endmacro %}
