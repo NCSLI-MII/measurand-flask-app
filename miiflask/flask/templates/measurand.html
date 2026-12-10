@@ -8,15 +8,30 @@
             <a href="{{ url_for('api.api_measurand', measurand_id=measurand.id) }}">JSON</a></td>
             </br>
             <b>Taxon:</b> {{ measurand.name }} </br>
-            <b>Result:</b>
+            <b>Result:</b> {{ measurand.result or 'not specified' }}
+            {% if result_quantity %}
+                — quantity <a href="{{ url_for('main.quantity', quantity_id=result_quantity.id) }}">{{ result_quantity.name }}</a>
+            {% endif %}
             {% if result_aspect %}
-                <a href="{{ url_for('main.aspect', aspect_id=result_aspect.id) }}">{{ result_aspect.name }}</a>
-            {% else %}
-                {{ measurand.result or 'not specified' }}
+                — aspect <a href="{{ url_for('main.aspect', aspect_id=result_aspect.id) }}">{{ result_aspect.name }}</a>
+            {% endif %}
+            {% if measurand.result_uom_quantity %}
+                — UOM quantity {{ measurand.result_uom_quantity }}
             {% endif %}
             </br>
             <b>Definition:</b> {{ measurand.definition }} </br>
-            <b>Parameters: </b>: {{ measurand.parameters| join(', ') }}
+            <b>Parameters:</b>
+            <ul>
+            {% for p in measurand.parameters %}
+                <li>{{ p.name }}{% if p.optional %} (optional){% endif %}
+                {% if p.quantity %} — quantity <a href="{{ url_for('main.quantity', quantity_id=p.quantity.id) }}">{{ p.quantity.name }}</a>{% endif %}
+                {% if p.aspect %} — aspect <a href="{{ url_for('main.aspect', aspect_id=p.aspect.id) }}">{{ p.aspect.name }}</a>{% endif %}
+                {% if p.uom_quantity %} — UOM quantity {{ p.uom_quantity }}{% endif %}
+                </li>
+            {% else %}
+                <li>none</li>
+            {% endfor %}
+            </ul>
         </div>
     </div>
     <div class="content">

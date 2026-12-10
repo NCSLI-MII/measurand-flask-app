@@ -168,19 +168,22 @@ def check_manifest_counts(sqlite_path: Path, json_dir: Path) -> None:
         raise SeedError("row counts differ from manifest.json: " + "; ".join(problems))
 
 
-def log_aspect_warnings(warnings: list[dict]) -> None:
-    """Summarise taxonomy aspect references that differ from the loaded M-Layer data
-    (renamed or removed aspects; see TaxonomyMapper.reconcile_mlayer_refs)."""
+def log_mlayer_warnings(warnings: list[dict]) -> None:
+    """Summarise taxonomy mtc:mLayer references that differ from the loaded M-Layer data
+    (renamed or removed aspects, renamed or invalid quantities; see
+    TaxonomyMapper.reconcile_mlayer_refs)."""
     if not warnings:
         return
     summary: dict[tuple, int] = {}
     for w in warnings:
-        key = (w["kind"], w["aspect_id"], w["source_name"], w["mlayer_name"])
+        key = (w["kind"], w["aspect_id"], w["quantity_id"] or "", w["source_name"], w["mlayer_name"])
         summary[key] = summary.get(key, 0) + 1
-    LOG.warning("Taxonomy aspect references differ from M-Layer (%s references); update the taxonomy:",
+    LOG.warning("Taxonomy M-Layer references differ from M-Layer (%s references); update the taxonomy:",
                 len(warnings))
-    for (kind, aspect_id, source_name, mlayer_name), n in sorted(summary.items(), key=lambda kv: kv[0][1]):
-        LOG.warning("  %-8s %-6s %r -> %r (%s refs)", kind, aspect_id, source_name, mlayer_name, n)
+    for (kind, aspect_id, quantity_id, source_name, mlayer_name), n in sorted(summary.items(),
+                                                                              key=lambda kv: kv[0][:3]):
+        LOG.warning("  %-22s %-6s %-6s %r -> %r (%s refs)", kind, aspect_id, quantity_id, source_name,
+                    mlayer_name, n)
 
 
 def import_taxonomy(args: argparse.Namespace) -> None:
@@ -199,7 +202,8 @@ def import_taxonomy(args: argparse.Namespace) -> None:
                     if args.strict:
                         raise SeedError(f"taxonomy roundtrip failed: {exc}") from exc
                     LOG.warning("Taxonomy roundtrip validation failed (not fatal without --strict): %s", exc)
-                log_aspect_warnings(mapper.aspect_warnings)
+                finally:
+                    log_mlayer_warnings(mapper.mlayer_warnings)
 
             session.commit()
     finally:

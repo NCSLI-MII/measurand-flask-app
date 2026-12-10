@@ -300,6 +300,16 @@ def get_aspect_choices():
     ]
 
 
+def get_quantity_choices():
+    session = get_session()
+    quantities = session.query(Quantity).order_by(Quantity.name).all()
+
+    return [("", "")] + [
+        (q.id, f"{q.id} — {q.name} ({', '.join(a.name for a in q.aspects)})")
+        for q in quantities
+    ]
+
+
 def get_discipline_choices():
     session = get_session()
     disciplines = session.query(Discipline).order_by(Discipline.label).all()
@@ -313,25 +323,42 @@ def get_discipline_choices():
 def populate_measurand_form_choices(form):
     measurand_choices = get_measurand_choices()
     aspect_choices = get_aspect_choices()
+    quantity_choices = get_quantity_choices()
     discipline_choices = get_discipline_choices()
-    
-    #form.aspect_id.choices = aspect_choices
+
     form.existing_measurand_id.choices = measurand_choices
     form.result_aspect_id.choices = aspect_choices
+    form.result_quantity_id.choices = quantity_choices
     form.discipline_id.choices = discipline_choices
 
     for parameter_entry in form.parameters:
         parameter_entry.form.aspect_id.choices = aspect_choices
+        parameter_entry.form.quantity_id.choices = quantity_choices
+
+
+def check_mlayer_pairs(form):
+    """A quantity must be associated with the chosen aspect in M-Layer (as in the
+    taxonomy loader); adds a field error and returns False otherwise."""
+    session = get_session()
+    pairs = [(form.result_aspect_id.data, form.result_quantity_id)]
+    pairs += [(entry.form.aspect_id.data, entry.form.quantity_id) for entry in form.parameters]
+    valid = True
+    for aspect_id, quantity_field in pairs:
+        if quantity_field.data and not AspectQuantity.links(session, aspect_id, quantity_field.data):
+            quantity_field.errors = list(quantity_field.errors) + [
+                f"{quantity_field.data} is not a quantity of aspect {aspect_id or '(none)'}"]
+            valid = False
+    return valid
 
 def build_measurand_from_form(form):
-    #aspect = None
     session = get_session()
-    #if form.aspect_id.data:
-    #    aspect = session.get(Aspect, form.aspect_id.data)
 
     result_aspect = None
     if form.result_aspect_id.data:
         result_aspect = session.get(Aspect, form.result_aspect_id.data)
+    result_quantity = None
+    if form.result_quantity_id.data:
+        result_quantity = session.get(Quantity, form.result_quantity_id.data)
 
     discipline = None
     discipline_id = None
@@ -345,15 +372,14 @@ def build_measurand_from_form(form):
         definition=form.definition.data,
         deprecated=bool(form.deprecated.data),
         replacement=form.replacement.data or "",
-        #quantitykind=form.quantitykind.data,
-        #aspect_id=form.aspect_id.data or None,
-        #aspect=aspect,
         processtype=form.processtype.data or "",
         qualifier=form.qualifier.data or "",
         result=form.result.data,
-        result_quantity=form.result_quantity.data,
+        result_uom_quantity=form.result_uom_quantity.data,
         result_aspect_id=form.result_aspect_id.data or None,
         result_aspect=result_aspect,
+        result_quantity_id=form.result_quantity_id.data or None,
+        result_quantity=result_quantity,
         discipline_id=discipline_id,
         discipline=discipline
     )
@@ -371,12 +397,18 @@ def build_measurand_from_form(form):
         if pf.aspect_id.data:
             parameter_aspect = session.get(Aspect, pf.aspect_id.data)
 
+        parameter_quantity = None
+        if pf.quantity_id.data:
+            parameter_quantity = session.get(Quantity, pf.quantity_id.data)
+
         parameter = Parameter(
             name=pf.name.data,
-            quantitykind=pf.quantity.data,
+            uom_quantity=pf.uom_quantity.data,
             definition=pf.definition.data,
             aspect_id=pf.aspect_id.data or None,
-            aspect=parameter_aspect
+            aspect=parameter_aspect,
+            quantity_id=pf.quantity_id.data or None,
+            quantity=parameter_quantity
         )
 
         measurand.parameters.append(parameter)
@@ -420,15 +452,17 @@ def measurand_json(measurand_id):
         "processtype": measurand.processtype,
         "qualifier": measurand.qualifier,
         "result": measurand.result,
-        "result_quantity": measurand.result_quantity,
+        "result_uom_quantity": measurand.result_uom_quantity,
         "result_aspect_id": measurand.result_aspect_id,
+        "result_quantity_id": measurand.result_quantity_id,
         "discipline_id": measurand.discipline_id,
 
         "parameters": [
             {
                 "name": p.name,
-                "quantity": p.quantitykind,
+                "uom_quantity": p.uom_quantity,
                 "aspect_id": p.aspect_id,
+                "quantity_id": p.quantity_id,
                 "definition": p.definition
             }
             for p in measurand.parameters
@@ -460,7 +494,7 @@ def measurand_editor():
 
     form.existing_measurand_id.choices = [("", "-- Create new measurand --")] + measurand_choices
 
-    if form.validate_on_submit():
+    if form.validate_on_submit() and check_mlayer_pairs(form):
         with session.no_autoflush:
             measurand = build_measurand_from_form(form)
             xml_output = generate_measurand_xml(measurand)
@@ -471,7 +505,8 @@ def measurand_editor():
         "measurand_editor.html",
         form=form,
         xml_output=xml_output,
-        aspect_choices = aspect_choices
+        aspect_choices=aspect_choices,
+        quantity_choices=get_quantity_choices()
 
     )
 
@@ -542,45 +577,64 @@ def measurand(measurand_id):
         tooltip=f"Measurand: {measurand.name}"
     )
 
-    # ---- RESULT ASPECT (absent for some taxa) ----
-    result_aspect = measurand.result_aspect or measurand.aspect
-    if result_aspect is not None:
-        aspect_node = f"aspect_{result_aspect.id}"
+    # ---- RESULT: M-Layer quantity and aspect (either may be absent) ----
+    result_aspect = measurand.result_aspect
+    result_quantity = measurand.result_quantity
 
+    def add_quantity_node(quantity):
+        node = f"quantity_{quantity.id}"
         add_node(
-            aspect_node,
-            result_aspect.name,
+            node,
+            quantity.name,
+            shape="box",
+            style="filled,rounded",
+            fillcolor="#C8E6C9",
+            URL=url_for("main.quantity", quantity_id=quantity.id),
+            tooltip=f"Quantity: {quantity.id} {quantity.name}"
+        )
+        return node
+
+    def add_aspect_node(aspect):
+        node = f"aspect_{aspect.id}"
+        add_node(
+            node,
+            aspect.name,
             shape="box",
             style="filled",
             fillcolor="#BBDEFB",
-            URL=url_for("main.aspect", aspect_id=result_aspect.id),
-            tooltip=f"Aspect: {result_aspect.name}"
+            URL=url_for("main.aspect", aspect_id=aspect.id),
+            tooltip=f"Aspect: {aspect.id} {aspect.name}"
         )
+        return node
 
-        dot.edge(
-            meas_node,
-            aspect_node,
-            label="has result",
-            color="#1E88E5"
-        )
+    if result_quantity is not None:
+        quantity_node = add_quantity_node(result_quantity)
+        dot.edge(meas_node, quantity_node, label="has result", color="#43A047")
+        if result_aspect is not None:
+            dot.edge(quantity_node, add_aspect_node(result_aspect), label="aspect", color="#1E88E5")
+    elif result_aspect is not None:
+        dot.edge(meas_node, add_aspect_node(result_aspect), label="has result", color="#1E88E5")
 
     # ---- PARAMETERS ----
     for param in measurand.parameters:
 
         param_node = f"param_{param.id}"
-        aspect_name = ""
-        aspect_url = ""
-        if param.aspect:
-            aspect_name = param.aspect.name
-            aspect_url = url_for("main.aspect", aspect_id=param.aspect.id) 
+        tooltip = "Parameter"
+        param_url = ""
+        if param.quantity:
+            tooltip = f"Parameter: quantity {param.quantity.name}"
+            param_url = url_for("main.quantity", quantity_id=param.quantity.id)
+        elif param.aspect:
+            tooltip = f"Parameter: aspect {param.aspect.name}"
+            param_url = url_for("main.aspect", aspect_id=param.aspect.id)
         add_node(
             param_node,
             param.name,
             shape="oval",
             style="filled",
             fillcolor="#FFA500",
-            tooltip=f"Parameter: {aspect_name}",
-            URL=aspect_url
+            tooltip=tooltip,
+            URL=param_url
         )
 
         dot.edge(
@@ -610,6 +664,15 @@ def measurand(measurand_id):
     </TABLE>
     </TD>
     <TD ALIGN="LEFT">Aspect</TD>
+    </TR>
+
+    <TR>
+    <TD>
+    <TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0">
+    <TR><TD BGCOLOR="#C8E6C9" WIDTH="24" HEIGHT="14"></TD></TR>
+    </TABLE>
+    </TD>
+    <TD ALIGN="LEFT">Quantity</TD>
     </TR>
     
     <TR>
@@ -649,6 +712,7 @@ def measurand(measurand_id):
         "measurand.html",
         measurand=measurand,
         result_aspect=result_aspect,
+        result_quantity=result_quantity,
         graph=dot.source
     )
 

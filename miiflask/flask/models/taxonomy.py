@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING, Optional
 import re
 
 if TYPE_CHECKING:
-    from miiflask.flask.models.mlayer import Aspect
+    from miiflask.flask.models.mlayer import Aspect, Quantity
 
 # MII Taxonomy Model
 # Attempt to model MII Taxon
@@ -64,23 +64,25 @@ class MeasurandTaxon(Base):
 
     replacement: Mapped[str] = mapped_column(String(50), nullable=False, default='')
     
-    quantitykind: Mapped[Optional[str]] = mapped_column(String(50))
-
-    aspect_id: Mapped[Optional[str]] = mapped_column(ForeignKey("aspect.id"))
-
-    aspect: Mapped['Aspect'] = relationship(foreign_keys=[aspect_id]) #, primaryjoin=aspect_id == Aspect.id)
-    
     processtype: Mapped[str] = mapped_column(String(10), nullable=False, default='')  # Source | Measure
-    
+
     qualifier: Mapped[Optional[str]] = mapped_column(String(50), nullable=False, default='')
-    
-    result: Mapped[str] = mapped_column(String(50))
-    
-    result_quantity: Mapped[Optional[str]] = mapped_column(String(50))
 
-    result_aspect_id: Mapped[Optional[str]] = mapped_column(ForeignKey("aspect.id"))
+    result: Mapped[str] = mapped_column(String(50), comment="Name of the measurand result (mtc:Result @name)")
 
-    result_aspect: Mapped['Aspect'] = relationship(foreign_keys=[result_aspect_id]) #, primaryjoin=result_aspect_id == Aspect.id)
+    # The measurand's resultant quantity (mtc:Result). The XML has one result-level
+    # reference, so the taxon carries no separate measurand-level aspect/quantity.
+    result_uom_quantity: Mapped[Optional[str]] = mapped_column(
+        String(50), comment="UOM database quantity name of the result (mtc:Result/uom:Quantity @name)")
+
+    result_aspect_id: Mapped[Optional[str]] = mapped_column(
+        ForeignKey("aspect.id"), comment="M-Layer aspect of the result (mtc:Result/mtc:mLayer @id)")
+    result_aspect: Mapped[Optional['Aspect']] = relationship(foreign_keys=[result_aspect_id])
+
+    result_quantity_id: Mapped[Optional[str]] = mapped_column(
+        ForeignKey("quantity.id"),
+        comment="M-Layer quantity of the result (mtc:Result/mtc:mLayer @quantityId); linked to result_aspect")
+    result_quantity: Mapped[Optional['Quantity']] = relationship(foreign_keys=[result_quantity_id])
 
     discipline_id: Mapped[Optional[int]] = \
         mapped_column(ForeignKey("discipline.id"))
@@ -109,14 +111,19 @@ class Parameter(Base):
     measurandtaxon: Mapped['MeasurandTaxon'] = relationship(back_populates="parameters")
     
     name: Mapped[str] = mapped_column(String(50))
-    quantitykind: Mapped[Optional[str]] = mapped_column(String(50))
+    uom_quantity: Mapped[Optional[str]] = mapped_column(
+        String(50), comment="UOM database quantity name (mtc:Parameter/uom:Quantity @name)")
     definition: Mapped[Optional[str]] = mapped_column(UnicodeText)
     optional: Mapped[bool] = mapped_column()
 
-    # One-to-one
-    aspect_id: Mapped[Optional[str]] = \
-        mapped_column(ForeignKey("aspect.id"))
-    aspect: Mapped['Aspect'] = relationship()
+    aspect_id: Mapped[Optional[str]] = mapped_column(
+        ForeignKey("aspect.id"), comment="M-Layer aspect (mtc:Parameter/mtc:mLayer @id)")
+    aspect: Mapped[Optional['Aspect']] = relationship()
+
+    quantity_id: Mapped[Optional[str]] = mapped_column(
+        ForeignKey("quantity.id"),
+        comment="M-Layer quantity (mtc:Parameter/mtc:mLayer @quantityId); linked to aspect")
+    quantity: Mapped[Optional['Quantity']] = relationship()
 
     def __str__(self):
         return f'{self.name}'

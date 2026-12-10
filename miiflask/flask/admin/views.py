@@ -83,7 +83,9 @@ def _link_formatter(view, context, model, name):
     field = getattr(model, name)
     if field is None:
         return u""
-    url = url_for('{}.details_view'.format(name), id=field.id)
+    # Flask-Admin's default endpoint is the model class name in lower case, so
+    # columns such as result_aspect link to the aspect view.
+    url = url_for('{}.details_view'.format(type(field).__name__.lower()), id=field.id)
     return Markup('<a href="{}">{}</a>'.format(url, field))
 
 
@@ -298,32 +300,36 @@ class ParameterView(ModelView):
     column_formatters = {
             'id': _id_formatter,
             'aspect': _link_formatter,
+            'quantity': _link_formatter,
             'measurandtaxon': _link_formatter,
             }
-    
+
     column_labels = {
             'aspect': 'Parameter aspect',
-            'quantitykind': 'UOM Quantity',
+            'quantity': 'Parameter quantity',
+            'uom_quantity': 'UOM Quantity',
             'measurandtaxon': 'Corresponding taxon'
             }
 
     column_list = (
-            "id", 
+            "id",
             "name",
             "measurandtaxon",
-            "aspect", 
+            "quantity",
+            "aspect",
             "definition"
             )
 
     column_details_list = (
            "id",
            "name",
+           "quantity",
            "aspect",
            "measurandtaxon",
            "definition",
-           "quantitykind",
+           "uom_quantity",
            )
-    form_excluded_columns = ('quantitykind','measurandtaxon','measurand')
+    form_excluded_columns = ('uom_quantity','measurandtaxon','measurand')
 
 
 class MeasurandTaxonView(ModelView):
@@ -344,38 +350,44 @@ class MeasurandTaxonView(ModelView):
     column_labels = {
             'parameter_names': 'Parameters',
             'result': 'Result name',
-            'aspect': 'Result aspect',
-            'quantitykind': 'UOM Quantity'
+            'result_aspect': 'Result aspect',
+            'result_quantity': 'Result quantity',
+            'result_uom_quantity': 'Result UOM Quantity'
             }
-    
+
     column_formatters = {
             'id': _id_formatter,
-            'aspect': _link_formatter,
+            'result_aspect': _link_formatter,
+            'result_quantity': _link_formatter,
             'scale': _link_formatter,
             'parameter_names': _parameter_formatter,
             }
     column_list = (
             "id", 
             "name",
-            "aspect", 
+            "result_quantity",
+            "result_aspect",
             "definition"
             )
-    inline_models = [(Parameter, dict(form_excluded_columns=['quantitykind','measurandtaxon','measurand'])), ExternalReference]
+    inline_models = [(Parameter, dict(form_excluded_columns=['uom_quantity','measurandtaxon','measurand'])),
+                     ExternalReference]
     column_details_list = (
            "id",
            "name",
            "discipline",
-           "aspect",
            "result",
+           "result_quantity",
+           "result_aspect",
+           "result_uom_quantity",
            "definition",
-           "quantitykind",
            "parameter_names",
            )
     form_columns = ['id',
                     'name',
                     'result',
-                    'aspect',
-                    'quantitykind',
+                    'result_aspect',
+                    'result_quantity',
+                    'result_uom_quantity',
                     'deprecated',
                     'replacement',
                     'definition',

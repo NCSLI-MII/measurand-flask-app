@@ -15,149 +15,7 @@ import urllib.request
 import xmltodict, xmlschema
 from miiflask.flask.models import schemas
 from miiflask.flask.models import taxonomy as model
-from miiflask.flask.models.mlayer import Aspect
-
-def dicttoxml_taxonomy(taxons):
-    taxonomy = {
-        "mtc:Taxonomy": {
-            "@xmlns:uom": "https://cls-schemas.s3.us-west-1.amazonaws.com/MII/UOM_Database",
-            "@xmlns:mtc": "https://cls-schemas.s3.us-west-1.amazonaws.com/MII/MeasurandTaxonomyCatalog",
-            "mtc:Taxon": taxons
-        
-        }
-    }
-    xml = xmltodict.unparse(taxonomy, pretty=True)
-
-    return xml
-
-
-def getTaxonDict_deprecated(obj, schema):
-    # Old data model using Measurand and Taxon
-    #mpprint(self._schemas["measurand"].dumps(obj, indent=2))
-    #data = self._schemas["measurand"].dump(obj)
-    data = schema.dump(obj)
-    print(data)
-    if "name" not in data.keys():
-        return None
-
-    taxon = {}
-    #taxon["mtc:Taxon"] = {}
-    taxon["@name"] = data.pop("name")
-    taxon["@deprecated"] = data['taxon'].pop("deprecated")
-    taxon["@replacement"] = ""
-    taxon["mtc:Definition"] = data.pop("definition", "")
-    taxon["mtc:Discipline"] = {
-        "@name": data.pop("discipline", "")
-    }
-    taxon["mtc:ExternalReference"] = {
-        "@name": data.pop("exref_name", ""),
-        "mtc:url": data.pop("exref_url", ""),
-    }
-    taxon["mtc:Parameter"] = []
-    if "parameters" in data.keys():
-        for parm in data["parameters"]:
-            if parm["name"] == "id":
-                continue
-            if parm["name"] == "measurand":
-                continue
-            taxon["mtc:Parameter"].append(
-                {
-                    "@name": parm["name"],
-                    "@optional": parm["optional"],
-                    "mtc:Definition": parm["definition"],
-                    "uom:Quantity": {"@name": parm["quantitykind"]}
-                },
-
-            )
-    taxon["mtc:Result"] = {
-        "@name": data.pop("result", ""),
-        "uom:Quantity": {"@name": data.pop("quantitykind", "")},
-    }
-
-    print(data)
-    #print(xmltodict.unparse(taxon))
-    return taxon
-
-def getTaxonDict(obj, schema):
-    #mpprint(self._schemas["measurand"].dumps(obj, indent=2))
-    #data = self._schemas["measurand"].dump(obj)
-    data = schema.dump(obj)
-    
-    if "name" not in data.keys():
-        return None
-
-    taxon = {}
-    #taxon["mtc:Taxon"] = {}
-    taxon["@name"] = data.pop("name")
-    taxon["@deprecated"] = data.pop("deprecated")
-    taxon["@replacement"] = data.pop("replacement")
-    taxon["mtc:Definition"] = data.pop("definition", "")
-    if data['discipline']:
-        taxon["mtc:Discipline"] = {
-            "@name": data["discipline"]['label']
-        }
-    else:
-        taxon["mtc:Discipline"] = {
-            "@name": "" 
-        }
-
-    taxon["mtc:ExternalReference"] = {
-        "@name": data.pop("exref_name", ""),
-        "mtc:url": data.pop("exref_url", ""),
-    }
-    taxon["mtc:Parameter"] = []
-    if "parameters" in data.keys():
-        for parm in data["parameters"]:
-            if parm["name"] == "id":
-                continue
-            if parm["name"] == "measurand":
-                continue
-            if parm['aspect']:
-                taxon["mtc:Parameter"].append(
-                    {
-                        "@name": parm["name"],
-                        "@optional": parm["optional"],
-                        "mtc:Definition": parm["definition"],
-                        "uom:Quantity": {"@name": parm["quantitykind"]},
-                        "mtc:Aspect":{
-                                "@name": parm['aspect']['name'],
-                                "@id": parm['aspect']['id']
-                                }
-                    },
-                    )
-            else:
-                taxon["mtc:Parameter"].append(
-                    {
-                        "@name": parm["name"],
-                        "@optional": parm["optional"],
-                        "mtc:Definition": parm["definition"],
-                        "uom:Quantity": {"@name": parm["quantitykind"]},
-                        "mtc:Aspect":{
-                                "@name": "", 
-                                "@id": "" 
-                                }
-                    },
-                )
-    taxon["mtc:Result"] = {
-        "@name": data.pop("result", ""),
-        "uom:Quantity": {"@name": data.pop("quantitykind", "")},
-    }
-    if 'aspect' in data.keys():
-        if data['aspect']:
-            taxon["mtc:Aspect"] = {
-                    "@name": data['aspect']['name'],
-                    "@id": data['aspect']['id']
-                    }
-    if 'scale' in data.keys(): 
-        if data['scale']:
-            taxon["mtc:Scale"] = {
-                    "@name": data['scale']['ml_name'],
-                    "@id": data['scale']['id']
-                    }
-
-    #print(data)
-    #print(xmltodict.unparse(taxon))
-    return taxon
+from miiflask.flask.models.mlayer import Aspect, AspectQuantity, Quantity
 
 class ValidationError(Exception):
     
@@ -225,9 +83,9 @@ class TaxonomyMapper:
         self._mii_taxons_list = None
         self._mii_comment = None
         self.Session = session
-        # mtc:mLayer references whose aspect differs from the loaded M-Layer
-        # data (filled by roundtrip); see reconcile_mlayer_refs.
-        self.aspect_warnings = []
+        # mtc:mLayer references that differ from the loaded M-Layer data
+        # (filled by roundtrip); see reconcile_mlayer_refs.
+        self.mlayer_warnings = []
 
     def xml_template(self, **kwargs):
         """
@@ -268,33 +126,26 @@ class TaxonomyMapper:
         # pprint(xmltodict.unparse(taxon))
         return taxon["mtc:Taxon"]
 
-    def getMeasurandRelatedObjects(self, taxon, measurand, uom_qk=None):
-        if uom_qk:
-            measurand.quantitykind = uom_qk 
-        
-        # First required parameter which represents the quantity kind or aspect
-        # validate against the aspect
-        primary_parameter = None
-        measurand_aspect = None
-        aspect = None
-        result_aspect = None
+    def _mlayer_link(self, ref):
+        """(aspect, quantity) for an mtc:mLayer element.
+
+        The quantity (@quantityId) is linked only if M-Layer associates it with
+        the aspect; reconcile_mlayer_refs reports any other quantity reference.
+        """
+        aspect = self.Session.get(Aspect, ref.get("@id")) if ref.get("@id") else None
+        quantity_id = ref.get("@quantityId")
+        quantity = None
+        if aspect is not None and AspectQuantity.links(self.Session, aspect.id, quantity_id):
+            quantity = self.Session.get(Quantity, quantity_id)
+        return aspect, quantity
+
+    def getMeasurandRelatedObjects(self, taxon, measurand):
         parameter = None
         # TBD need to validate existing parameters of measurand
         if "mtc:Parameter" in taxon.keys():
-            # The following removes the first parameter that is generally the result
-            #if len(taxon["mtc:Parameter"])>0:
-            #    if (taxon["mtc:Result"]["uom:Quantity"]["@name"] != "ratio"):
-            #        primary_parameter = taxon["mtc:Parameter"].pop(0)
-                   
-            if not isinstance(taxon["mtc:Parameter"], list): 
+            if not isinstance(taxon["mtc:Parameter"], list):
                 taxon["mtc:Parameter"] = [taxon["mtc:Parameter"]]
-            
-            if "mtc:mLayer" in taxon["mtc:Parameter"][0].keys():
-                measurand_aspect = (
-                        self.Session.query(Aspect)
-                        .filter((Aspect.id == taxon["mtc:Parameter"][0]["mtc:mLayer"]["@id"]))
-                        .first()
-                        )
+
             for parm in taxon["mtc:Parameter"]:
                 try:
                     parameter = self._schemas["parameter"].load(
@@ -320,53 +171,21 @@ class TaxonomyMapper:
                         raise KeyError
 
                 if "uom:Quantity" in parm.keys():
-                    parameter.quantitykind = parm["uom:Quantity"]["@name"]
+                    parameter.uom_quantity = parm["uom:Quantity"]["@name"]
                 if "mtc:mLayer" in parm.keys():
-                    aspect = (
-                            self.Session.query(Aspect)
-                            .filter((Aspect.id == parm["mtc:mLayer"]["@id"]))
-                            .first()
-                            )
-                    if aspect:
-                        parameter.aspect = aspect
+                    parameter.aspect, parameter.quantity = self._mlayer_link(parm["mtc:mLayer"])
                 measurand.parameters.append(parameter)
                 parameter = None
-                aspect = None
-      
-        if "mtc:mLayer" in taxon["mtc:Result"].keys():
-            aspect = (
-                    self.Session.query(Aspect)
-                    .filter((Aspect.id == taxon["mtc:Result"]["mtc:mLayer"]["@id"]))
-                    .first()
-                    )
-            if aspect:
-                measurand.aspect = aspect
-            aspect = None
-            result_aspect = (
-                    self.Session.query(Aspect)
-                    .filter((Aspect.id == taxon["mtc:Result"]["mtc:mLayer"]["@id"]))
-                    .first()
-                    )
-            if result_aspect:
-                measurand.result_aspect = result_aspect
-            result_aspect = None
 
-        if measurand_aspect and measurand.aspect:
-            if(measurand_aspect.id != measurand.aspect.id):
-                print("Invalid match for measurand aspect")
-                print(taxon)
-                print(measurand_aspect.id, measurand_aspect.name)
-                print(measurand.aspect.id, measurand.aspect.name)
-                print(taxon["mtc:Result"]["mtc:mLayer"]["@id"])
-                print(taxon["mtc:Parameter"][0]["mtc:mLayer"]["@id"])
+        # The result is the measurand's resultant quantity.
+        if "mtc:mLayer" in taxon["mtc:Result"].keys():
+            measurand.result_aspect, measurand.result_quantity = self._mlayer_link(taxon["mtc:Result"]["mtc:mLayer"])
 
         if "mtc:ExternalReferences" in taxon.keys():
-            if not isinstance(taxon["mtc:ExternalReferences"], list): 
+            if not isinstance(taxon["mtc:ExternalReferences"], list):
                 taxon["mtc:ExternalReferences"] = [taxon["mtc:ExternalReferences"]]
-            print(taxon["mtc:ExternalReferences"])
             for _ in taxon["mtc:ExternalReferences"]:
                 ref = _["mtc:Reference"]
-                print(ref)
                 if "mtc:CategoryTag" in ref.keys():
                     reference = self._schemas["reference"].load(
                         {"category_name": ref["mtc:CategoryTag"]["mtc:name"],
@@ -413,8 +232,7 @@ class TaxonomyMapper:
             "name": taxon["@name"],
             "definition": taxon['mtc:Definition'],
             "processtype": taxon["@name"].split(".")[0],
-            "quantitykind": taxon["mtc:Result"]["uom:Quantity"]["@name"].lower(),
-            "result_quantity": taxon["mtc:Result"]["uom:Quantity"]["@name"].lower(),
+            "result_uom_quantity": taxon["mtc:Result"]["uom:Quantity"]["@name"].lower(),
             "deprecated": taxon["@deprecated"],
             "replacement": taxon["@replacement"],
             "result": taxon["mtc:Result"]["@name"]
@@ -441,7 +259,6 @@ class TaxonomyMapper:
                 taxon_data, session=self.Session
             )
             taxon_.discipline = discipline
-            # taxon_.quantitykind = quantitykind
             self.Session.add(taxon_)
             self.getMeasurandRelatedObjects(taxon, taxon_) 
     
@@ -485,8 +302,12 @@ class TaxonomyMapper:
                 print(e)
                 validation_errors += 1
 
-        if self.aspect_warnings:
-            print(f"Aspect references differing from the M-Layer data: {len(self.aspect_warnings)} "
+        errors = [w for w in self.mlayer_warnings if w["kind"] in self.MLAYER_ERROR_KINDS]
+        for w in errors:
+            print(f"Taxon {w['taxon']} {w['element']}: {w['kind']} {w['quantity_id']} (aspect {w['aspect_id']})")
+        validation_errors += len(errors)
+        if len(self.mlayer_warnings) > len(errors):
+            print(f"M-Layer references differing from the M-Layer data: {len(self.mlayer_warnings) - len(errors)} "
                   "(reported, not validation errors)")
         print("Total validation errors: ", validation_errors)
         if validation_errors > 0:
@@ -504,34 +325,61 @@ class TaxonomyMapper:
             if isinstance(parameter, dict) and "mtc:mLayer" in parameter:
                 yield f"Parameter {parameter.get('@name')}", parameter
 
+    # Warning kinds that mean the taxonomy references a quantity wrongly (not
+    # upstream drift); the roundtrip counts them as validation errors.
+    MLAYER_ERROR_KINDS = frozenset({"quantity-unknown", "quantity-not-on-aspect"})
+
     def reconcile_mlayer_refs(self, taxon):
         """
         Align a source taxon's mtc:mLayer references with the loaded M-Layer
-        aspects before the roundtrip comparison, recording each difference in
-        self.aspect_warnings instead of failing:
+        data before the roundtrip comparison, recording each difference in
+        self.mlayer_warnings (dicts with taxon, element, kind, aspect_id,
+        quantity_id, source_name, mlayer_name):
 
-        - same aspect id, different name (M-Layer renamed the aspect): the
-          source copy takes the M-Layer name ("renamed");
-        - aspect id not in M-Layer (removed upstream; left unlinked on load):
-          the reference is dropped from the source copy ("unknown").
+        - "aspect-renamed": same aspect id, different name; the source copy
+          takes the M-Layer name;
+        - "aspect-unknown": aspect id not in M-Layer (removed upstream; left
+          unlinked on load); the reference is dropped from the source copy;
+        - "quantity-renamed": same quantity id, different name; the source
+          copy takes the M-Layer name;
+        - "quantity-unknown" / "quantity-not-on-aspect": the quantity id does
+          not exist, or M-Layer does not associate it with the aspect (left
+          unlinked on load); the quantity attributes are dropped from the
+          source copy. These are errors (MLAYER_ERROR_KINDS).
 
-        The XML export uses the M-Layer names, so these warnings list what a
+        The XML export uses the M-Layer names, so the warnings list what a
         taxonomy update has to change. Modifies ``taxon`` in place.
         """
         for element, holder in list(self._mlayer_refs(taxon)):
-            ref = holder["mtc:mLayer"]
-            aspect_id, source_name = ref.get("@id"), ref.get("@aspect")
+            ref = dict(holder["mtc:mLayer"])
+            aspect_id, quantity_id = ref.get("@id"), ref.get("@quantityId")
+
+            def warn(kind, source_name, mlayer_name):
+                self.mlayer_warnings.append({
+                    "taxon": taxon["@name"], "element": element, "kind": kind,
+                    "aspect_id": aspect_id, "quantity_id": quantity_id,
+                    "source_name": source_name, "mlayer_name": mlayer_name})
+
             aspect = self.Session.get(Aspect, aspect_id) if aspect_id else None
             if aspect is None:
-                self.aspect_warnings.append({"taxon": taxon["@name"], "element": element, "aspect_id": aspect_id,
-                                             "source_name": source_name, "mlayer_name": None,
-                                             "kind": "unknown"})
+                warn("aspect-unknown", ref.get("@aspect"), None)
                 del holder["mtc:mLayer"]
-            elif aspect.name != source_name:
-                self.aspect_warnings.append({"taxon": taxon["@name"], "element": element, "aspect_id": aspect_id,
-                                             "source_name": source_name, "mlayer_name": aspect.name,
-                                             "kind": "renamed"})
-                holder["mtc:mLayer"] = dict(ref, **{"@aspect": aspect.name})
+                continue
+            if aspect.name != ref.get("@aspect"):
+                warn("aspect-renamed", ref.get("@aspect"), aspect.name)
+                ref["@aspect"] = aspect.name
+
+            if "@quantityId" in ref or "@quantity" in ref:
+                quantity = self.Session.get(Quantity, quantity_id) if quantity_id else None
+                if quantity is None or not AspectQuantity.links(self.Session, aspect.id, quantity.id):
+                    warn("quantity-unknown" if quantity is None else "quantity-not-on-aspect",
+                         ref.get("@quantity"), quantity.xml_name if quantity else None)
+                    ref.pop("@quantity", None)
+                    ref.pop("@quantityId", None)
+                elif quantity.xml_name != ref.get("@quantity"):
+                    warn("quantity-renamed", ref.get("@quantity"), quantity.xml_name)
+                    ref["@quantity"] = quantity.xml_name
+            holder["mtc:mLayer"] = ref
 
     def loadTaxonomy(self):
         admin = model.Administrative(mii_comment=self._mii_comment)
@@ -578,6 +426,17 @@ class TaxonomyMapper:
         xml = xmltodict.unparse(_taxon, pretty=True)
         return xml
     
+    @staticmethod
+    def _mlayer_element(aspect, quantity):
+        """mtc:mLayer attributes for a dumped aspect and quantity (None without an aspect)."""
+        if not aspect:
+            return None
+        element = {"@aspect": aspect['name'], "@id": aspect['id']}
+        if quantity:
+            element["@quantity"] = quantity['xml_name']
+            element["@quantityId"] = quantity['id']
+        return element
+
     @classmethod
     def _getTaxonDict(self, obj, schema):
         # The dictionary is used to serialize to XML using xmltodict
@@ -620,20 +479,12 @@ class TaxonomyMapper:
         # Include the result
         taxon["mtc:Result"] = {"@name": data.pop("result","")}
        
-        # Add uom:Quantity to Result if exists
-        if 'quantitykind' in data.keys():
-            if data['quantitykind']:
-                taxon["mtc:Result"]["uom:Quantity"] = {
-                        "@name": data['quantitykind']
-                        }
-        
-        # Add aspect to Result         
-        if 'aspect' in data.keys():
-            if data['aspect']:
-                taxon["mtc:Result"]["mtc:mLayer"] = {
-                        "@aspect": data['aspect']['name'],
-                        "@id": data['aspect']['id']
-                        }
+        # The result's UOM database quantity and its M-Layer aspect/quantity
+        if data.get('result_uom_quantity'):
+            taxon["mtc:Result"]["uom:Quantity"] = {"@name": data['result_uom_quantity']}
+        mlayer = self._mlayer_element(data.get('result_aspect'), data.get('result_quantity'))
+        if mlayer:
+            taxon["mtc:Result"]["mtc:mLayer"] = mlayer
 
         if 'scale' in data.keys(): 
             if data['scale']:
@@ -656,14 +507,12 @@ class TaxonomyMapper:
                             "@optional": "true" if parm["optional"] is True else "false",
                             "mtc:Definition": parm["definition"],
                             }
-                    if parm['quantitykind']:
-                        dict_["uom:Quantity"] = {"@name": parm["quantitykind"]}
-                    if parm['aspect']:
-                            dict_["mtc:mLayer"] = {
-                                    "@aspect": parm['aspect']['name'],
-                                    "@id": parm['aspect']['id']
-                                    }
-                    
+                    if parm['uom_quantity']:
+                        dict_["uom:Quantity"] = {"@name": parm["uom_quantity"]}
+                    mlayer = self._mlayer_element(parm.get('aspect'), parm.get('quantity'))
+                    if mlayer:
+                        dict_["mtc:mLayer"] = mlayer
+
                     taxon["mtc:Parameter"].append(dict_)
                 if len(taxon["mtc:Parameter"]) == 1:
                     taxon["mtc:Parameter"] = taxon["mtc:Parameter"][0]

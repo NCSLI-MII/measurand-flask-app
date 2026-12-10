@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% from '_taxonomy_refs.html' import taxonomy_refs %}
 
 {% block content %}
 <h1 class="title">{% block title %} Quantity: {{ quantity.name }} {% endblock %}</h1>
@@ -15,6 +16,7 @@
     <b>Aspects: </b>
     {% for a in quantity.aspects %}<a href="{{ url_for('main.aspect', aspect_id=a.id) }}">{{ a.id }}: {{ a.name }}</a>{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}
     </br>
+    {{ taxonomy_refs(quantity) }}
 
     <h2>Represented quantities</h2>
     <p>Aspect-scale pairs that can express values of this quantity.</p>

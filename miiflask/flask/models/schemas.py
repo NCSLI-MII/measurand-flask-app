@@ -530,6 +530,8 @@ class AspectSchema(SQLAlchemyAutoSchema):
         include_relationships = True
         load_instance = True
         ordered = True
+        # Taxonomy back-references; the measurand API carries the links.
+        exclude = ("measurand_results", "parameters")
 
 
 class TransformSchema(SQLAlchemyAutoSchema):
@@ -549,6 +551,13 @@ class ExternalReferenceSchema(SQLAlchemyAutoSchema):
         ordered = True
 
 
+class QuantityRefSchema(Schema):
+    """An M-Layer quantity referenced from the taxonomy (xml_name: mtc:mLayer @quantity)."""
+    id = fields.String()
+    name = fields.String()
+    xml_name = fields.String()
+
+
 class ParameterSchema(SQLAlchemyAutoSchema):
 
     class Meta:
@@ -557,6 +566,7 @@ class ParameterSchema(SQLAlchemyAutoSchema):
         load_instance = True
         ordered = True
     aspect = Nested(AspectSchema(only=("name", "ml_name", "id",)))
+    quantity = Nested(QuantityRefSchema)
 
 
 class DisciplineSchema(SQLAlchemyAutoSchema):
@@ -577,7 +587,9 @@ class MeasurandTaxonSchema(SQLAlchemyAutoSchema):
 
     parameters = Nested(ParameterSchema, many=True)
     external_references = Nested(ExternalReferenceSchema, many=True)
-    aspect = Nested(AspectSchema(only=("name", "id",)))
+    # The measurand's resultant quantity (mtc:Result/mtc:mLayer).
+    result_aspect = Nested(AspectSchema(only=("name", "id",)))
+    result_quantity = Nested(QuantityRefSchema)
     discipline = Nested(DisciplineSchema(only=("label",)))
 
 

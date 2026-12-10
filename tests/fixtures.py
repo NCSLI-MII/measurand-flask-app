@@ -104,11 +104,12 @@ def seed_minimal(app) -> None:
         discipline = Discipline(label="Mass")
         measure_mass = MeasurandTaxon(
             id="MeasureMass", name="Measure.Mass", definition="Measurement of mass.", deprecated=False,
-            processtype="Measure", result="Mass", result_quantity="mass", aspect=mass, result_aspect=mass,
+            processtype="Measure", result="Mass", result_uom_quantity="mass", result_aspect=mass,
+            result_quantity=qu_mass,
             discipline=discipline,
         )
         measure_mass.parameters.append(
-            Parameter(name="Length", quantitykind="length", definition="A length.", optional=False, aspect=length))
+            Parameter(name="Length", uom_quantity="length", definition="A length.", optional=False, aspect=length))
         measure_mass.external_references.append(ExternalReference(
             category_name="Example", category_value="mass", reference_name="Ref", reference_url="https://example.org/"))
         source = MeasurandTaxon(id=TAXON_WITHOUT_ASPECT, name="Source.Unspecified", definition="No result aspect.",

@@ -34,7 +34,10 @@ from sqlalchemy import (ForeignKey,
                         )
 from sqlalchemy.orm import relationship, foreign, Mapped, mapped_column
 
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
+
+if TYPE_CHECKING:
+    from miiflask.flask.models.taxonomy import MeasurandTaxon, Parameter
 
 
 def _sources(comment="References to authoritative information.", doc="core"):
@@ -77,6 +80,13 @@ class Aspect(Base):
 
     destination_conversion_casts: Mapped[list["ConversionCast"]] = relationship(
         "ConversionCast", foreign_keys="ConversionCast.dst_aspect_id", back_populates="dst_aspect")
+
+    # Taxonomy references (view-only; the taxonomy owns the links).
+    measurand_results: Mapped[list["MeasurandTaxon"]] = relationship(
+        "MeasurandTaxon", foreign_keys="MeasurandTaxon.result_aspect_id", viewonly=True,
+        order_by="MeasurandTaxon.name")
+    parameters: Mapped[list["Parameter"]] = relationship(
+        "Parameter", foreign_keys="Parameter.aspect_id", viewonly=True, order_by="Parameter.id")
 
     def __str__(self):
         return f'{self.name}'
@@ -124,6 +134,19 @@ class Quantity(Base):
         order_by="(RepresentedQuantity.aspect_id, RepresentedQuantity.scale_id)",
     )
 
+    # Taxonomy references (view-only; the taxonomy owns the links).
+    measurand_results: Mapped[list["MeasurandTaxon"]] = relationship(
+        "MeasurandTaxon", foreign_keys="MeasurandTaxon.result_quantity_id", viewonly=True,
+        order_by="MeasurandTaxon.name")
+    parameters: Mapped[list["Parameter"]] = relationship(
+        "Parameter", foreign_keys="Parameter.quantity_id", viewonly=True, order_by="Parameter.id")
+
+    @property
+    def xml_name(self) -> str:
+        """Name as written in the taxonomy (mtc:mLayer @quantity, xs:Name): spaces become hyphens,
+        the convention M-Layer aspect names already follow."""
+        return self.name.replace(" ", "-")
+
     def __str__(self):
         return f'{self.name}'
 
@@ -142,6 +165,18 @@ class AspectQuantity(Base):
 
     aspect: Mapped["Aspect"] = relationship(viewonly=True)
     quantity: Mapped["Quantity"] = relationship(viewonly=True)
+
+    @staticmethod
+    def links(session, aspect_id, quantity_id) -> bool:
+        """True if M-Layer associates the quantity with the aspect.
+
+        A taxonomy reference (mtc:mLayer) may name a quantity only together
+        with an aspect it is associated with; the taxonomy loader and the
+        measurand editor both check this.
+        """
+        if not aspect_id or not quantity_id:
+            return False
+        return session.get(AspectQuantity, (aspect_id, quantity_id)) is not None
 
 
 # -----------------------------------------------------------------------------

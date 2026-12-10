@@ -205,13 +205,12 @@ Table "measurandtaxon" {
   "definition" text
   "deprecated" bool [not null]
   "replacement" varchar(50) [not null]
-  "quantitykind" varchar(50)
-  "aspect_id" varchar(100)
   "processtype" varchar(10) [not null]
   "qualifier" varchar(50) [not null]
   "result" varchar(50) [not null]
-  "result_quantity" varchar(50)
+  "result_uom_quantity" varchar(50)
   "result_aspect_id" varchar(100)
+  "result_quantity_id" varchar(100)
   "discipline_id" int
 }
 
@@ -224,10 +223,11 @@ Table "parameter" {
   "id" serial [pk]
   "measurandtaxon_id" text
   "name" varchar(50) [not null]
-  "quantitykind" varchar(50)
+  "uom_quantity" varchar(50)
   "definition" text
   "optional" bool [not null]
   "aspect_id" varchar(100)
+  "quantity_id" varchar(100)
 
   indexes {
     ("id") [name: "ix_parameter_id"]
@@ -346,9 +346,10 @@ Ref: "kcdbcmc"."branch_id" > "kcdbbranch"."id"
 Ref: "kcdbcmc"."area_id" > "kcdbarea"."id"
 Ref: "kcdbparameter"."kcdbcmc_id" > "kcdbcmc"."id"
 Ref: "measurandtaxon"."discipline_id" > "discipline"."id"
+Ref: "measurandtaxon"."result_quantity_id" > "quantity"."id"
 Ref: "measurandtaxon"."result_aspect_id" > "aspect"."id"
-Ref: "measurandtaxon"."aspect_id" > "aspect"."id"
 Ref: "node"."parent_id" > "node"."id"
+Ref: "parameter"."quantity_id" > "quantity"."id"
 Ref: "parameter"."aspect_id" > "aspect"."id"
 Ref: "parameter"."measurandtaxon_id" > "measurandtaxon"."id"
 Ref: "represented_quantity"."scale_id" > "scale"."id"

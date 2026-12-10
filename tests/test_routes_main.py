@@ -2,8 +2,11 @@
 HTML views (main blueprint) against the minimal dataset in tests/fixtures.py.
 """
 
+import html
 import json
 import unittest
+
+import xmltodict
 
 from miiflask.flask.db import get_session
 from miiflask.flask.models.taxonomy import MeasurandTaxon
@@ -135,11 +138,19 @@ class MainRoutesTest(unittest.TestCase):
         response = self.get("/measurand/MeasureMass/export/xml")
         self.assertEqual(response.mimetype, "text/xml")
         self.assertIn(b"Measure.Mass", response.data)
+        # The result's UOM quantity and M-Layer aspect + quantity (mtc:Result).
+        result = xmltodict.parse(response.data)["mtc:Taxon"]["mtc:Result"]
+        self.assertEqual(result["uom:Quantity"], {"@name": "mass"})
+        self.assertEqual(result["mtc:mLayer"],
+                         {"@aspect": "mass", "@id": "AS2", "@quantity": "mass", "@quantityId": "QU87"})
 
     def test_measurand_json(self):
         data = self.get("/measurand/MeasureMass/json").get_json()
         self.assertEqual(data["id"], "MeasureMass")
         self.assertEqual(data["result_aspect_id"], "AS2")
+        self.assertEqual(data["result_quantity_id"], "QU87")
+        self.assertEqual(data["result_uom_quantity"], "mass")
+        self.assertEqual(data["parameters"][0]["uom_quantity"], "length")
         self.assertEqual([p["name"] for p in data["parameters"]], ["Length"])
         self.assertEqual(data["external_references"][0]["reference_url"], "https://example.org/")
 
@@ -163,19 +174,20 @@ class MainRoutesTest(unittest.TestCase):
     def test_measurand_editor_get(self):
         self.assertIn("MeasureMass", self.text("/measurand/editor"))
 
-    def test_measurand_editor_post_generates_xml_without_saving(self):
+    def editor_form(self, **overrides):
         form = {
             "existing_measurand_id": "",
             "id": "MeasureNewThing",
             "name": "Measure.NewThing",
             "definition": "A new measurand.",
             "result": "NewThing",
-            "result_quantity": "mass",
+            "result_uom_quantity": "mass",
             "result_aspect_id": "AS2",
+            "result_quantity_id": "QU87",
             "discipline_id": "",
             "processtype": "Measure",
             "parameters-0-name": "Length",
-            "parameters-0-quantity": "length",
+            "parameters-0-uom_quantity": "length",
             "parameters-0-aspect_id": "AS3",
             "parameters-0-definition": "A length.",
             "external_references-0-category_name": "Example",
@@ -183,13 +195,28 @@ class MainRoutesTest(unittest.TestCase):
             "external_references-0-reference_name": "Ref",
             "external_references-0-reference_url": "https://example.org/",
         }
-        response = self.client.post("/measurand/editor", data=form)
+        form.update(overrides)
+        return form
+
+    def test_measurand_editor_post_generates_xml_without_saving(self):
+        response = self.client.post("/measurand/editor", data=self.editor_form())
         self.assertEqual(response.status_code, 200)
-        page = response.get_data(as_text=True)
+        page = html.unescape(response.get_data(as_text=True))
         self.assertIn("XML generated", page)
         self.assertIn("Measure.NewThing", page)
+        # Editor fields reach the export (the editor and the export use the same result_* fields).
+        self.assertIn('<uom:Quantity name="mass"', page)
+        self.assertIn('<mtc:mLayer aspect="mass" id="AS2" quantity="mass" quantityId="QU87"', page)
         with self.app.app_context():
             self.assertIsNone(get_session().get(MeasurandTaxon, "MeasureNewThing"))
+
+    def test_measurand_editor_rejects_quantity_not_on_aspect(self):
+        # QU87 (mass) is not associated with AS3 in M-Layer.
+        response = self.client.post("/measurand/editor", data=self.editor_form(result_aspect_id="AS3"))
+        self.assertEqual(response.status_code, 200)
+        page = html.unescape(response.get_data(as_text=True))
+        self.assertNotIn("XML generated", page)
+        self.assertIn("QU87 is not a quantity of aspect AS3", page)
 
     # -- method and crawler policy --------------------------------------------
 

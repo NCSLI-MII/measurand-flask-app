@@ -60,13 +60,19 @@
         </p>
 
         <p>
-            {{ form.result_quantity.label }}<br>
-            {{ form.result_quantity(size=60, class_="form-control") }}
+            {{ form.result_uom_quantity.label }}<br>
+            {{ form.result_uom_quantity(size=60, class_="form-control") }}
         </p>
 
         <p>
             {{ form.result_aspect_id.label }}<br>
             {{ form.result_aspect_id(class_="form-select aspect-select") }}
+        </p>
+
+        <p>
+            {{ form.result_quantity_id.label }}<br>
+            {{ form.result_quantity_id(class_="form-select aspect-select") }}
+            {% for error in form.result_quantity_id.errors %}<span class="text-danger">{{ error }}</span>{% endfor %}
         </p>
 
         <h2>Discipline</h2>
@@ -90,13 +96,19 @@
                     </p>
 
                     <p>
-                        {{ parameter.form.quantity.label }}<br>
-                        {{ parameter.form.quantity(size=60, class_="form-control") }}
+                        {{ parameter.form.uom_quantity.label }}<br>
+                        {{ parameter.form.uom_quantity(size=60, class_="form-control") }}
                     </p>
 
                     <p>
                         {{ parameter.form.aspect_id.label }}<br>
                         {{ parameter.form.aspect_id(class_="form-select aspect-select") }}
+                    </p>
+
+                    <p>
+                        {{ parameter.form.quantity_id.label }}<br>
+                        {{ parameter.form.quantity_id(class_="form-select aspect-select") }}
+                        {% for error in parameter.form.quantity_id.errors %}<span class="text-danger">{{ error }}</span>{% endfor %}
                     </p>
 
                     <p>
@@ -124,10 +136,10 @@
                            class="form-control"> 
                 </p>
 
-                <p> 
-                    <label for="parameters-__prefix__-quantity">Parameter quantity</label><br> 
-                    <input id="parameters-__prefix__-quantity"
-                           name="parameters-__prefix__-quantity"
+                <p>
+                    <label for="parameters-__prefix__-uom_quantity">Parameter UOM quantity</label><br>
+                    <input id="parameters-__prefix__-uom_quantity"
+                           name="parameters-__prefix__-uom_quantity"
                            type="text"
                            size="60"
                            class="form-control">
@@ -142,6 +154,17 @@
                             <option value="{{ value[0] }}">{{ value[1] }}</option>  
                             {% endfor %}
                     </select> 
+                </p>
+
+                <p>
+                    <label for="parameters-__prefix__-quantity_id">Parameter M-Layer quantity</label><br>
+                    <select id="parameters-__prefix__-quantity_id"
+                            name="parameters-__prefix__-quantity_id"
+                            class="form-select aspect-select">
+                            {% for value in quantity_choices %}
+                            <option value="{{ value[0] }}">{{ value[1] }}</option>
+                            {% endfor %}
+                    </select>
                 </p>
 
                 <p> 
@@ -314,8 +337,9 @@ function populateMeasurandForm(data) {
     setField("processtype", data.processtype);
     setField("qualifier", data.qualifier);
     setField("result", data.result);
-    setField("result_quantity", data.result_quantity);
+    setField("result_uom_quantity", data.result_uom_quantity);
     setField("result_aspect_id", data.result_aspect_id);
+    setField("result_quantity_id", data.result_quantity_id);
     setField("discipline_id", data.discipline_id);
 
     populateParameters(data.parameters || []);
@@ -346,7 +370,7 @@ function populateParameters(parameters) {
         const fieldset = container.querySelector(".parameter-fieldset:last-child");
 
         fieldset.querySelector(`[name="parameters-${index}-name"]`).value = parameter.name || "";
-        fieldset.querySelector(`[name="parameters-${index}-quantity"]`).value = parameter.quantity || "";
+        fieldset.querySelector(`[name="parameters-${index}-uom_quantity"]`).value = parameter.uom_quantity || "";
         fieldset.querySelector(`[name="parameters-${index}-definition"]`).value = parameter.definition || "";
 
         const aspectSelect = fieldset.querySelector(`[name="parameters-${index}-aspect_id"]`);
@@ -361,6 +385,20 @@ function populateParameters(parameters) {
             }
 
             aspectSelect.tomselect.setValue(parameter.aspect_id || "");
+        }
+
+        const quantitySelect = fieldset.querySelector(`[name="parameters-${index}-quantity_id"]`);
+
+        if (quantitySelect) {
+            if (!quantitySelect.tomselect) {
+                new TomSelect(quantitySelect, {
+                    create: false,
+                    allowEmptyOption: true,
+                    maxOptions: 1000
+                });
+            }
+
+            quantitySelect.tomselect.setValue(parameter.quantity_id || "");
         }
     });
 }

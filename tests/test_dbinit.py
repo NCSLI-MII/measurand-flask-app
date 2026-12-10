@@ -78,18 +78,18 @@ EXPECTED_PAIRS_WITHOUT_TRANSFORMATIONS = [
     ("AS94", "SC1788"),
 ]
 
-# Taxonomy aspect references that differ from the M-Layer aspects:
+# Taxonomy mtc:mLayer references that differ from the M-Layer data:
 # (kind, aspect id, taxonomy @aspect, M-Layer name) -> references, for the pinned
 # taxonomy (v0.3.0-beta) and m-layer v2.0.0. Becomes {} once the taxonomy uses
 # the v2 aspects.
 EXPECTED_ASPECT_DRIFT = {
-    ("renamed", "AS10", "plane-angle", "angle"): 9,
-    ("renamed", "AS101", "thermodynamic-temperature", "temperature"): 26,
-    ("renamed", "AS14", "pressure", "ratio-force-to-area"): 27,
-    ("renamed", "AS22", "electric-potential", "voltage"): 55,
-    ("renamed", "AS41", "volumetric-mass-density", "mass-density"): 23,
-    ("renamed", "AS91", "conductivity", "electric-conductivity"): 4,
-    ("unknown", "AS104", "ITS90", None): 8,
+    ("aspect-renamed", "AS10", "plane-angle", "angle"): 9,
+    ("aspect-renamed", "AS101", "thermodynamic-temperature", "temperature"): 26,
+    ("aspect-renamed", "AS14", "pressure", "ratio-force-to-area"): 27,
+    ("aspect-renamed", "AS22", "electric-potential", "voltage"): 55,
+    ("aspect-renamed", "AS41", "volumetric-mass-density", "mass-density"): 23,
+    ("aspect-renamed", "AS91", "conductivity", "electric-conductivity"): 4,
+    ("aspect-unknown", "AS104", "ITS90", None): 8,
 }
 
 
@@ -120,7 +120,7 @@ class CoverageAndDriftTest(_SeededDatabases):
         finally:
             engine.dispose()
         drift: dict[tuple, int] = {}
-        for w in mapper.aspect_warnings:
+        for w in mapper.mlayer_warnings:
             key = (w["kind"], w["aspect_id"], w["source_name"], w["mlayer_name"])
             drift[key] = drift.get(key, 0) + 1
         self.assertEqual(drift, EXPECTED_ASPECT_DRIFT)
