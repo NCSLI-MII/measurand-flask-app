@@ -20,7 +20,7 @@ FLASK_CONFIG=test uv run python -m unittest discover -v
 FLASK_CONFIG=test uv run python -m unittest tests.test_dbinit
 FLASK_CONFIG=test uv run python -m unittest tests.test_routes_main tests.test_routes_api tests.test_admin   # fast, minimal data
 uv run ruff check --isolated --select E9,F63,F7,F82,F811 .   # the CI lint (error-class rules only)
-FLASK_CONFIG=test uv run python -m unittest tests.test_quantity_object_serialization.QuantityObjectCordraSerializationTestCase.<test_name>
+FLASK_CONFIG=test uv run python -m unittest tests.test_cordra_serialization.RepresentedQuantityCordraSerializationTestCase.<test_name>
 
 # Seed resources + DB (pins: resources.lock.json — repo, tag, URL, content sha256 per source)
 sh init.sh --fetch-only                          # fetch + verify into resources/repo/ (needed by some tests)
@@ -35,7 +35,8 @@ APP_DATA_DIR=/tmp/miiflask uv run gunicorn -w 1 wsgi:application    # http://127
 docker compose up --build
 ```
 
-Several tests (`test_dbinit`, `test_quantity_object_cordra_db_serialization`) need the pinned data in
+Several tests (`test_dbinit`, `test_represented_quantity_cordra_db_serialization`, `test_taxonomy_quantity_migration`)
+need the pinned data in
 `resources/repo/` (git-ignored). They go through `tests/resources.py::require_resources`, which skips locally
 and fails when `MIIFLASK_REQUIRE_RESOURCES=1` (set in CI). CI and the Docker build all fetch via
 `init.sh --fetch-only`. Never pin data versions or paths anywhere but `resources.lock.json`; code that needs a
@@ -67,7 +68,7 @@ start, page smoke test). `publish-docker.yml` publishes to GHCR. Dependabot bump
 
 **Endpoint tests**: `tests/fixtures.py` has `make_app()` (Jinja `StrictUndefined`, so a template using a removed model
 attribute fails) and `seed_minimal()` (includes a taxon without a result aspect, a scale without a unit, and a
-conversion whose destination has no QuantityObject). `tests/test_crawl.py` requests every `main`/`api` GET rule with
+conversion whose destination has no RepresentedQuantity). `tests/test_crawl.py` requests every `main`/`api` GET rule with
 parameters from `fixtures.IDS` (a new route needs its parameter added there) and follows every link, requiring 200
 (no redirects) on the minimal data and on the full seeded DB. `tests/seeded.py` seeds the full databases once per run.
 
@@ -83,13 +84,15 @@ parameters from `fixtures.IDS` (a new route needs its parameter added there) and
 - **DB layer** (`miiflask/flask/db.py`): plain SQLAlchemy 2.0 declarative `Base` (not Flask-SQLAlchemy). A scoped
   session is stored per app in `app.extensions["miiflask"]`; use `get_session()` inside request handlers. There is
   no module-level session. `create_schema(engine)` runs `create_all` and also works outside Flask (init scripts).
-- **Models** (`miiflask/flask/models/`): `mlayer.py` (QuantityObject, Aspect, Scale, Unit, System, Dimension,
-  Conversion/Cast, Transform, Prefix, Reference), `taxonomy.py` (MeasurandTaxon, Parameter, Discipline,
+- **Models** (`miiflask/flask/models/`): `mlayer.py` (Aspect, Quantity, AspectQuantity, RepresentedQuantity
+  (aspect + scale, from M-Layer `aspect_scale`), Scale, Unit, System, Dimension, ConversionCast, Transform,
+  Reference), `taxonomy.py` (MeasurandTaxon, Parameter, Discipline,
   ExternalReference), `kcdb.py` (BIPM KCDB CMC data), `model.py` (generic nodes/tags). `schemas.py` holds the
-  marshmallow schemas the JSON API uses, plus the hand-written `QuantityObjectSchema`. `models/__init__.py`
+  marshmallow schemas the JSON API uses, plus the hand-written `RepresentedQuantitySchema` and `QuantitySchema`. `models/__init__.py`
   star-imports everything.
 - **Blueprints**: `main/` (HTML views, Jinja templates in `flask/templates/`) and `api/` (`/api/...` JSON
-  endpoints: aspects, scales, units, systems, measurands, represented quantities). `kcdb/` exists but is not
+  endpoints: aspects, quantities, scales, units, systems, measurands, represented quantities, Cordra
+  content). `kcdb/` exists but is not
   registered.
 - **Importers** (`miiflask/mappers/`): `mlayer_json_mapper.py` (used for deployment) and `mlayer_sql_dump_mapper.py`
   (for testing and comparing against the SQL dump) both take an `*ImportConfig` dataclass plus the `mlayer` models
@@ -106,9 +109,15 @@ parameters from `fixtures.IDS` (a new route needs its parameter added there) and
   unmatched names (`mapper.unmatched_measurands`). Those files are outside the lock; `seed_stamp.py` adds a `kcdb`
   stamp line hashing them.
 - **Cordra serialization** (`miiflask/flask/serializers/cordra.py`): pure functions (no Flask or DB) that turn
-  QuantityObject/transform data into Cordra RepresentedQuantity JSON-LD. They are tested in isolation by
-  `test_quantity_object_serialization.py` and against a JSON-imported DB by
-  `test_quantity_object_cordra_db_serialization.py`.
+  RepresentedQuantity and Quantity data into Cordra JSON-LD (schema 2.0.0; the two link to each other). They are
+  tested in isolation by `test_cordra_serialization.py` and against a JSON-imported DB by
+  `test_represented_quantity_cordra_db_serialization.py`.
+- **Taxonomy ↔ M-Layer**: a taxon's result (`result_aspect`, `result_quantity`) and each parameter (`aspect`,
+  `quantity`) reference M-Layer through `mtc:mLayer @id @quantityId`; a quantity is linked only if M-Layer
+  associates it with the aspect (`AspectQuantity.links`). `result_uom_quantity`/`uom_quantity` keep the separate
+  UOM database name (`uom:Quantity`). `scripts/taxonomy_quantity_migration.py` proposes the quantities for the
+  catalog and writes `docs/mlayer-taxonomy-coverage.{md,csv}`, which a test keeps in sync with the pins:
+  regenerate (`--report-dir docs`) and commit after a pin bump.
 
 ## Conventions
 

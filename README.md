@@ -120,7 +120,7 @@ Then open: `http://127.0.0.1:8000`. The administration view (`/admin`) is only a
 |---|---|---|---|
 | Database | `$APP_DATA_DIR/miiflask.db` | `/tmp/miiflask/miiflask.db` | in memory |
 | Admin (`/admin`) | off | on | on |
-| API writes (`ENABLE_API_WRITES`: `PATCH /api/represented_quantity/<aspect>/<scale>/cordra/`) | off (404) | on | on |
+| API writes (`ENABLE_API_WRITES`: `PATCH /api/represented_quantity/<aspect>/<scale>/cordra/`, `PATCH /api/quantity/<id>/cordra/`) | off (404) | on | on |
 
 Environment variables:
 - `FLASK_CONFIG`: `production` | `development` | `test`.

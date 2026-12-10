@@ -22,7 +22,7 @@ Next to the database, `init.sh` keeps a stamp, `miiflask.db.pin`, which records 
 
 ```
 measurand-taxonomy v0.3.0-beta <sha256 of MeasurandTaxonomyCatalog.xml>     (from resources.lock.json)
-m-layer v1.1.0 <sha256 of manifest.json> <sha256 of m_layer.dmp>
+m-layer v2.0.0 <sha256 of source/json/manifest.json> <sha256 of m_layer.dmp> <sha256 of source/sqldump/manifest.json>
 schema <sha256 of the ORM table DDL>
 seeder <sha256 of dbinit.py and miiflask/mappers/ (except compare.py)>
 kcdb <sha256 of the committed resources/kcdb/*.json files>

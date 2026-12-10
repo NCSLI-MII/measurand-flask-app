@@ -166,7 +166,8 @@ jobs:
           set -e
           base=http://127.0.0.1:8000
           for path in / /mlayer/quantities/ /mlayer/aspects/ /mlayer/scales/ /taxonomy/ \
-                      /aspect/AS2 /scale/SC1/ /quantity-object/AS2/SC1 /api/aspects/ /robots.txt \
+                      /aspect/AS2 /scale/SC1/ /represented-quantity/AS2/SC1 /quantity/QU87 \
+                      /mlayer/represented-quantities/ /api/aspects/ /api/quantity/QU87/ /robots.txt \
                       /kcdbcmcs/ /kcdbcmcs/em/ /measurand/MeasureVoltageAC/; do
             curl --fail --silent --show-error --output /dev/null "$base$path"
             echo "200 $path"
