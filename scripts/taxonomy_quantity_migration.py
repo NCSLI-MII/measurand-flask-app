@@ -26,8 +26,10 @@ wins (the "rule" column of the report):
   uom-name        ... whose name is the sibling uom:Quantity @name
                   ("pressure:absolute" also matches "absolute pressure")
   absolute-hint   aspect AS14: taxa specified as absolute (".Absolute." in the
-                  name) -> absolute pressure. Other pressure references are
-                  left unresolved (no M-Layer quantity yet).
+                  name) -> absolute pressure
+  gauge-hint      aspect AS14: gauge taxa (".Gage." in the name) -> gauge
+                  pressure. Other pressure references are left unresolved
+                  (no M-Layer quantity for unqualified or differential pressure).
   single-quantity the aspect has exactly one quantity
 
 Status (who has to act):
@@ -36,7 +38,10 @@ Status (who has to act):
   review        resolved by single-quantity; a taxonomy decision (or override)
   unresolved    M-Layer has no suitable quantity
   no-quantity   the null aspect AS1
-  no-reference  a Result/Parameter without mtc:mLayer (taxonomy gap)
+  no-reference  a Result, or a Parameter with a uom:Quantity, without
+                mtc:mLayer (taxonomy gap)
+  not-a-quantity  a Parameter with neither uom:Quantity nor mtc:mLayer (an
+                option such as Type or Port; allowed, not a gap)
 Unresolved references keep only the aspect.
 
 --report-dir writes mlayer-taxonomy-coverage.md (summary and gap lists) and
@@ -74,12 +79,13 @@ UOM = "{https://cls-schemas.s3.us-west-1.amazonaws.com/MII/UOM_Database}"
 NULL_ASPECT = "AS1"
 PRESSURE_ASPECT = "AS14"
 ABSOLUTE_PRESSURE = "absolute pressure"
+GAUGE_PRESSURE = "gauge pressure"
 
 # The start tag of an mtc:mLayer element (attributes in group 1, "/" of an empty-element tag in group 2).
 MLAYER_TAG = re.compile(r"<mtc:mLayer\b([^>]*?)(/?)>")
 ATTRIBUTE = re.compile(r'([\w:]+)\s*=\s*"([^"]*)"')
 
-STATUSES = ["linked", "proposed", "review", "unresolved", "no-quantity", "no-reference"]
+STATUSES = ["linked", "proposed", "review", "unresolved", "no-quantity", "no-reference", "not-a-quantity"]
 REPORT_COLUMNS = ["taxon", "element", "parameter", "aspect_id", "source_aspect", "aspect", "stale_aspect_name",
                   "uom_quantity", "candidates", "quantity_id", "quantity", "rule", "status"]
 
@@ -165,7 +171,10 @@ def _uom_variants(uom: str | None) -> set[str]:
 def resolve(ref: Ref, mlayer: Mlayer, overrides: dict) -> None:
     """Fill ref.aspect_id/quantity_id/rule/status."""
     if ref.attrs is None:
-        ref.rule, ref.status = "no-reference", "no-reference"
+        if ref.element == "Parameter" and not ref.uom_quantity:
+            ref.rule, ref.status = "not-a-quantity", "not-a-quantity"
+        else:
+            ref.rule, ref.status = "no-reference", "no-reference"
         return
     source_aspect = ref.attrs.get("id")
     ref.aspect_id = source_aspect
@@ -210,10 +219,11 @@ def resolve(ref: Ref, mlayer: Mlayer, overrides: dict) -> None:
     if unique([q for q in quantities if uom & _names(q)], "uom-name"):
         return
     if source_aspect == PRESSURE_ASPECT:
-        # Only references specified as absolute; gage and the rest stay a gap.
-        if ".Absolute." in ref.taxon and unique([q for q in quantities if norm(q["name"]) == ABSOLUTE_PRESSURE],
-                                                "absolute-hint"):
-            return
+        # Only taxa specified as absolute or gauge; the rest stay a gap.
+        for hint, name, rule in ((".Absolute.", ABSOLUTE_PRESSURE, "absolute-hint"),
+                                 (".Gage.", GAUGE_PRESSURE, "gauge-hint")):
+            if hint in ref.taxon and unique([q for q in quantities if norm(q["name"]) == name], rule):
+                return
         ref.rule, ref.status = "pressure-gap", "unresolved"
         return
     if unique(quantities, "single-quantity", "review"):
@@ -317,9 +327,9 @@ def summary_markdown(refs: list[Ref], mlayer: Mlayer, sources: dict[str, str]) -
         + ", ".join(f"{name} `{tag}`" for name, tag in sources.items())
         + ". Do not edit; CI fails when it is out of date. Per-reference detail: `mlayer-taxonomy-coverage.csv`.",
         "",
-        "Each Result and Parameter of a taxon should reference an M-Layer aspect and quantity "
-        "(`mtc:mLayer @id @quantityId`). Coverage is complete when every row below except "
-        "*linked* is 0.",
+        "Each Result, and each Parameter that is a quantity, should reference an M-Layer aspect and "
+        "quantity (`mtc:mLayer @id @quantityId`). Coverage is complete when every row below except "
+        "*linked* and *not a quantity* is 0.",
         "",
         "## Summary",
         "",
@@ -331,6 +341,8 @@ def summary_markdown(refs: list[Ref], mlayer: Mlayer, sources: dict[str, str]) -
         ("Unresolved: no suitable M-Layer quantity", by_status["unresolved"], "M-Layer", "0"),
         ("Null aspect (AS1), no quantity", by_status["no-quantity"], "measurand-taxonomy", "0"),
         ("No `mtc:mLayer` reference", by_status["no-reference"], "measurand-taxonomy", "0"),
+        ("Not a quantity: Parameter without uom:Quantity or `mtc:mLayer` (allowed)", by_status["not-a-quantity"],
+         "", "—"),
         ("Stale `@aspect` name (differs from M-Layer)", len(stale), "measurand-taxonomy", "0"),
     ]
     out += _table(["Finding", f"Results and parameters ({total})", "Gap in", "Complete when"],
@@ -366,7 +378,9 @@ def summary_markdown(refs: list[Ref], mlayer: Mlayer, sources: dict[str, str]) -
             ["Aspect", "Taxonomy `@aspect`", "Quantity", "References"],
             [[a, s, f"{q} {mlayer.quantities[q]['name']}", n] for (a, s, q), n in sorted(grouped.items())])
 
-    section("No `mtc:mLayer` reference (taxonomy gap)", "Results and parameters without an M-Layer reference.",
+    section("No `mtc:mLayer` reference (taxonomy gap)", "Results, and Parameters with a uom:Quantity, without an "
+            "M-Layer reference. Parameters without a uom:Quantity are options, not quantities, and are only "
+            "counted in the summary.",
             ["Reference", "uom:Quantity"],
             [[_where(r), r.uom_quantity or ""] for r in refs if r.status == "no-reference"])
 
@@ -422,7 +436,7 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"{len(refs)} results and parameters in {taxonomy.name} ({', '.join(f'{k} {v}' for k, v in sources.items())})")
     for status, n in sorted(Counter(r.status for r in refs).items(), key=lambda kv: STATUSES.index(kv[0])):
-        print(f"  {status:13} {n}")
+        print(f"  {status:15} {n}")
     return 0
 
 

@@ -25,7 +25,7 @@ Measure.Current.AC,Parameter,Current,AS5,electric-current,electric current,,curr
 Measure.Current.AC.Sinewave,Result,,AS5,electric-current,electric current,,current,QU88 electric current,QU88,electric current,aspect-name,proposed
 Measure.Current.AC.Sinewave,Parameter,Current,AS5,electric-current,electric current,,current,QU88 electric current,QU88,electric current,aspect-name,proposed
 Measure.Current.AC.Sinewave,Parameter,Frequency,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
-Measure.Current.AC.Sinewave,Parameter,UUT.Output,,,,,,,,,no-reference,no-reference
+Measure.Current.AC.Sinewave,Parameter,UUT.Output,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Current.AC.Squarewave,Result,,AS5,electric-current,electric current,,current,QU88 electric current,QU88,electric current,aspect-name,proposed
 Measure.Current.AC.Squarewave,Parameter,Current,AS5,electric-current,electric current,,current,QU88 electric current,QU88,electric current,aspect-name,proposed
 Measure.Current.AC.Squarewave,Parameter,Frequency,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
@@ -34,7 +34,7 @@ Measure.Current.AC.Trianglewave,Parameter,Current,AS5,electric-current,electric 
 Measure.Current.AC.Trianglewave,Parameter,Frequency,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Current.DC,Result,,AS5,electric-current,electric current,,current,QU88 electric current,QU88,electric current,aspect-name,proposed
 Measure.Current.DC,Parameter,Current,AS5,electric-current,electric current,,current,QU88 electric current,QU88,electric current,aspect-name,proposed
-Measure.Current.DC,Parameter,UUT.Output,,,,,,,,,no-reference,no-reference
+Measure.Current.DC,Parameter,UUT.Output,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.DensityMass.Gas,Result,,AS41,volumetric-mass-density,mass density,yes,density-mass,QU115 mass density,QU115,mass density,single-quantity,review
 Measure.DensityMass.Gas,Parameter,Density,AS41,volumetric-mass-density,mass density,yes,density-mass,QU115 mass density,QU115,mass density,single-quantity,review
 Measure.DensityMass.Gas,Parameter,Pressure,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,,,pressure-gap,unresolved
@@ -71,11 +71,11 @@ Measure.Density-Mass.Solid,Parameter,NominalVolume,AS37,volume,volume,,volume,QU
 Measure.Density-Mass.Solid,Parameter,Mass,AS2,mass,mass,,mass,QU87 mass,QU87,mass,aspect-name,proposed
 Measure.Force,Result,,AS13,force,force,,force,QU93 force,QU93,force,aspect-name,proposed
 Measure.Force,Parameter,Force,AS13,force,force,,force,QU93 force,QU93,force,aspect-name,proposed
-Measure.Force,Parameter,Mode,,,,,,,,,no-reference,no-reference
-Measure.Force,Parameter,Direction,,,,,,,,,no-reference,no-reference
-Measure.Force,Parameter,OutputSensitivity,,,,,,,,,no-reference,no-reference
-Measure.Force,Parameter,Adapter,,,,,,,,,no-reference,no-reference
-Measure.Force,Parameter,Bridge,,,,,,,,,no-reference,no-reference
+Measure.Force,Parameter,Mode,,,,,,,,,not-a-quantity,not-a-quantity
+Measure.Force,Parameter,Direction,,,,,,,,,not-a-quantity,not-a-quantity
+Measure.Force,Parameter,OutputSensitivity,,,,,,,,,not-a-quantity,not-a-quantity
+Measure.Force,Parameter,Adapter,,,,,,,,,not-a-quantity,not-a-quantity
+Measure.Force,Parameter,Bridge,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Frequency,Result,,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Frequency,Parameter,Frequency,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Frequency,Parameter,Voltage,AS22,electric-potential,voltage,yes,voltage,QU10 voltage; QU11 electric potential difference; QU12 electromotive force; QU13 electric potential; QU14 induced voltage,QU13,electric potential,aspect-name,proposed
@@ -86,10 +86,10 @@ Measure.Frequency.AmplitudeModulation.Rate,Parameter,Frequency,AS12,frequency,fr
 Measure.Frequency.AmplitudeModulation.Rate,Parameter,AMRate,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Frequency.AmplitudeModulation.Rate,Parameter,Power,AS19,power,power,,power,QU251 reactive power; QU94 power,QU94,power,aspect-name,proposed
 Measure.Frequency.AmplitudeModulation.Rate,Parameter,AMDepth,,,,,ratio,,,,no-reference,no-reference
-Measure.Frequency.AmplitudeModulation.Rate,Parameter,Detector,,,,,,,,,no-reference,no-reference
+Measure.Frequency.AmplitudeModulation.Rate,Parameter,Detector,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Frequency.AmplitudeModulation.Rate,Parameter,HighPassFilter,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Frequency.AmplitudeModulation.Rate,Parameter,LowPassFilter,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
-Measure.Frequency.AmplitudeModulation.Rate,Parameter,BandPassFilter,,,,,,,,,no-reference,no-reference
+Measure.Frequency.AmplitudeModulation.Rate,Parameter,BandPassFilter,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Frequency.Arbitrary.Cardiograph,Result,,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Frequency.Arbitrary.Cardiograph,Parameter,Frequency,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Frequency.Arbitrary.Cardiograph,Parameter,Voltage,AS22,electric-potential,voltage,yes,voltage,QU10 voltage; QU11 electric potential difference; QU12 electromotive force; QU13 electric potential; QU14 induced voltage,QU13,electric potential,aspect-name,proposed
@@ -98,28 +98,28 @@ Measure.Frequency.FrequencyModulation.Deviation,Parameter,Frequency,AS12,frequen
 Measure.Frequency.FrequencyModulation.Deviation,Parameter,Deviation,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Frequency.FrequencyModulation.Deviation,Parameter,Power,AS19,power,power,,power,QU251 reactive power; QU94 power,QU94,power,aspect-name,proposed
 Measure.Frequency.FrequencyModulation.Deviation,Parameter,Rate,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
-Measure.Frequency.FrequencyModulation.Deviation,Parameter,Detector,,,,,,,,,no-reference,no-reference
+Measure.Frequency.FrequencyModulation.Deviation,Parameter,Detector,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Frequency.FrequencyModulation.Deviation,Parameter,HighPassFilter,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Frequency.FrequencyModulation.Deviation,Parameter,LowPassFilter,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
-Measure.Frequency.FrequencyModulation.Deviation,Parameter,BandPassFilter,,,,,,,,,no-reference,no-reference
+Measure.Frequency.FrequencyModulation.Deviation,Parameter,BandPassFilter,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Frequency.FrequencyModulation.Rate,Result,,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Frequency.FrequencyModulation.Rate,Parameter,Frequency,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Frequency.FrequencyModulation.Rate,Parameter,Rate,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Frequency.FrequencyModulation.Rate,Parameter,Power,AS19,power,power,,power,QU251 reactive power; QU94 power,QU94,power,aspect-name,proposed
 Measure.Frequency.FrequencyModulation.Rate,Parameter,Deviation,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
-Measure.Frequency.FrequencyModulation.Rate,Parameter,Detector,,,,,,,,,no-reference,no-reference
+Measure.Frequency.FrequencyModulation.Rate,Parameter,Detector,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Frequency.FrequencyModulation.Rate,Parameter,HighPassFilter,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Frequency.FrequencyModulation.Rate,Parameter,HighPassFilter,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Frequency.FrequencyModulation.Rate,Parameter,LowPassFilter,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
-Measure.Frequency.FrequencyModulation.Rate,Parameter,BandPassFilter,,,,,,,,,no-reference,no-reference
+Measure.Frequency.FrequencyModulation.Rate,Parameter,BandPassFilter,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Frequency.PhaseModulation.Rate,Result,,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Frequency.PhaseModulation.Rate,Parameter,Frequency,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Frequency.PhaseModulation.Rate,Parameter,Rate,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Frequency.PhaseModulation.Rate,Parameter,Power,AS19,power,power,,power,QU251 reactive power; QU94 power,QU94,power,aspect-name,proposed
-Measure.Frequency.PhaseModulation.Rate,Parameter,Detector,,,,,,,,,no-reference,no-reference
+Measure.Frequency.PhaseModulation.Rate,Parameter,Detector,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Frequency.PhaseModulation.Rate,Parameter,HighPassFilter,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Frequency.PhaseModulation.Rate,Parameter,LowPassFilter,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
-Measure.Frequency.PhaseModulation.Rate,Parameter,BandPassFilter,,,,,,,,,no-reference,no-reference
+Measure.Frequency.PhaseModulation.Rate,Parameter,BandPassFilter,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Impedance,Result,,,,,,impedance,,,,no-reference,no-reference
 Measure.Impedance,Parameter,Impedance,,,,,impedance,,,,no-reference,no-reference
 Measure.Impedance,Parameter,Frequency,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
@@ -137,15 +137,15 @@ Measure.Length,Parameter,EndPointX,AS3,length,length,,length,QU50 length; QU51 w
 Measure.Length,Parameter,EndPointY,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length,Parameter,EndPointZ,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Circumference,Result,,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
-Measure.Length.Circumference,Parameter,Type,,,,,,,,,no-reference,no-reference
-Measure.Length.Circumference,Parameter,Position,,,,,,,,,no-reference,no-reference
-Measure.Length.Circumference,Parameter,Reference,,,,,,,,,no-reference,no-reference
+Measure.Length.Circumference,Parameter,Type,,,,,,,,,not-a-quantity,not-a-quantity
+Measure.Length.Circumference,Parameter,Position,,,,,,,,,not-a-quantity,not-a-quantity
+Measure.Length.Circumference,Parameter,Reference,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Length.Circumference,Parameter,Length,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Diameter,Result,,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Diameter,Parameter,Length,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
-Measure.Length.Diameter,Parameter,Type,,,,,,,,,no-reference,no-reference
-Measure.Length.Diameter,Parameter,Position,,,,,,,,,no-reference,no-reference
-Measure.Length.Diameter,Parameter,Reference,,,,,,,,,no-reference,no-reference
+Measure.Length.Diameter,Parameter,Type,,,,,,,,,not-a-quantity,not-a-quantity
+Measure.Length.Diameter,Parameter,Position,,,,,,,,,not-a-quantity,not-a-quantity
+Measure.Length.Diameter,Parameter,Reference,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Length.Form.Flatness,Result,,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Flatness,Parameter,Length,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Flatness,Parameter,StartPointX,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
@@ -153,12 +153,12 @@ Measure.Length.Form.Flatness,Parameter,StartPointY,AS3,length,length,,length,QU5
 Measure.Length.Form.Flatness,Parameter,EndPointX,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Flatness,Parameter,EndPointY,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Flatness,Parameter,Resolution,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
-Measure.Length.Form.Flatness,Parameter,MeasurementDescription,,,,,,,,,no-reference,no-reference
-Measure.Length.Form.Flatness,Parameter,Reference,,,,,,,,,no-reference,no-reference
+Measure.Length.Form.Flatness,Parameter,MeasurementDescription,,,,,,,,,not-a-quantity,not-a-quantity
+Measure.Length.Form.Flatness,Parameter,Reference,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Length.Form.Parallelism,Result,,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Parallelism,Parameter,Length,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
-Measure.Length.Form.Parallelism,Parameter,Type,,,,,,,,,no-reference,no-reference
-Measure.Length.Form.Parallelism,Parameter,Dimension,,,,,,,,,no-reference,no-reference
+Measure.Length.Form.Parallelism,Parameter,Type,,,,,,,,,not-a-quantity,not-a-quantity
+Measure.Length.Form.Parallelism,Parameter,Dimension,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Length.Form.Parallelism,Parameter,StartPointX,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Parallelism,Parameter,StartPointY,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Parallelism,Parameter,StartPointZ,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
@@ -166,60 +166,60 @@ Measure.Length.Form.Parallelism,Parameter,EndPointX,AS3,length,length,,length,QU
 Measure.Length.Form.Parallelism,Parameter,EndPointY,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Parallelism,Parameter,EndPointZ,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Parallelism,Parameter,Resolution,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
-Measure.Length.Form.Parallelism,Parameter,Reference,,,,,,,,,no-reference,no-reference
+Measure.Length.Form.Parallelism,Parameter,Reference,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Length.Form.Perpendicularity,Result,,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Perpendicularity,Parameter,Length,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
-Measure.Length.Form.Perpendicularity,Parameter,Axis,,,,,,,,,no-reference,no-reference
+Measure.Length.Form.Perpendicularity,Parameter,Axis,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Length.Form.Perpendicularity,Parameter,StartPointX,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Perpendicularity,Parameter,StartPointY,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Perpendicularity,Parameter,EndPointX,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Perpendicularity,Parameter,EndPointY,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Perpendicularity,Parameter,Resolution,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
-Measure.Length.Form.Perpendicularity,Parameter,Reference,,,,,,,,,no-reference,no-reference
+Measure.Length.Form.Perpendicularity,Parameter,Reference,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Length.Form.Roughness,Result,,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
-Measure.Length.Form.Roughness,Parameter,Roughness,,,,,,,,,no-reference,no-reference
+Measure.Length.Form.Roughness,Parameter,Roughness,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Length.Form.Roughness,Parameter,StartPointX,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Roughness,Parameter,StartPointY,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Roughness,Parameter,EndPointY,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Roughness,Parameter,EndPointX,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
-Measure.Length.Form.Roughness,Parameter,EvaluationMethod,,,,,,,,,no-reference,no-reference
+Measure.Length.Form.Roughness,Parameter,EvaluationMethod,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Length.Form.Roughness,Parameter,Resolution,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
-Measure.Length.Form.Roughness,Parameter,Reference,,,,,,,,,no-reference,no-reference
+Measure.Length.Form.Roughness,Parameter,Reference,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Length.Form.Roundness,Result,,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Roundness,Parameter,Diameter,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Roundness,Parameter,Height,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
-Measure.Length.Form.Roundness,Parameter,NumberOfPoints,,,,,,,,,no-reference,no-reference
+Measure.Length.Form.Roundness,Parameter,NumberOfPoints,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Length.Form.Roundness,Parameter,StartAngle,AS10,plane-angle,angle,yes,plane-angle,QU57 plane angle; QU58 phase angle,QU57,plane angle,aspect-name,proposed
 Measure.Length.Form.Roundness,Parameter,StopAngle,AS10,plane-angle,angle,yes,plane-angle,QU57 plane angle; QU58 phase angle,QU57,plane angle,aspect-name,proposed
-Measure.Length.Form.Roundness,Parameter,Reference,,,,,,,,,no-reference,no-reference
+Measure.Length.Form.Roundness,Parameter,Reference,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Length.Form.Sphericity,Result,,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Sphericity,Parameter,Sphericity,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Sphericity,Parameter,Height,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
-Measure.Length.Form.Sphericity,Parameter,NumberOfPoints,,,,,,,,,no-reference,no-reference
+Measure.Length.Form.Sphericity,Parameter,NumberOfPoints,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Length.Form.Sphericity,Parameter,StartAngle,AS10,plane-angle,angle,yes,plane-angle,QU57 plane angle; QU58 phase angle,QU57,plane angle,aspect-name,proposed
 Measure.Length.Form.Sphericity,Parameter,StopAngle,AS10,plane-angle,angle,yes,plane-angle,QU57 plane angle; QU58 phase angle,QU57,plane angle,aspect-name,proposed
-Measure.Length.Form.Sphericity,Parameter,Reference,,,,,,,,,no-reference,no-reference
+Measure.Length.Form.Sphericity,Parameter,Reference,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Length.Form.Straightness.Axis,Result,,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Straightness.Axis,Parameter,LineLength,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Straightness.Axis,Parameter,StartPointX,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Straightness.Axis,Parameter,StartPointY,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Straightness.Axis,Parameter,EndPointX,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Straightness.Axis,Parameter,EndPointY,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
-Measure.Length.Form.Straightness.Axis,Parameter,NumberOfPoints,,,,,,,,,no-reference,no-reference
-Measure.Length.Form.Straightness.Axis,Parameter,Reference,,,,,,,,,no-reference,no-reference
+Measure.Length.Form.Straightness.Axis,Parameter,NumberOfPoints,,,,,,,,,not-a-quantity,not-a-quantity
+Measure.Length.Form.Straightness.Axis,Parameter,Reference,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Length.Form.Straightness.Surface,Result,,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Straightness.Surface,Parameter,LineLength,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Straightness.Surface,Parameter,StartPointX,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Straightness.Surface,Parameter,StartPointY,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Straightness.Surface,Parameter,EndPointX,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Form.Straightness.Surface,Parameter,EndPointY,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
-Measure.Length.Form.Straightness.Surface,Parameter,NumberOfPoints,,,,,,,,,no-reference,no-reference
-Measure.Length.Form.Straightness.Surface,Parameter,Reference,,,,,,,,,no-reference,no-reference
+Measure.Length.Form.Straightness.Surface,Parameter,NumberOfPoints,,,,,,,,,not-a-quantity,not-a-quantity
+Measure.Length.Form.Straightness.Surface,Parameter,Reference,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Length.Radius,Result,,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Length.Radius,Parameter,Length,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
-Measure.Length.Radius,Parameter,Type,,,,,,,,,no-reference,no-reference
-Measure.Length.Radius,Parameter,Position,,,,,,,,,no-reference,no-reference
-Measure.Length.Radius,Parameter,Reference,,,,,,,,,no-reference,no-reference
+Measure.Length.Radius,Parameter,Type,,,,,,,,,not-a-quantity,not-a-quantity
+Measure.Length.Radius,Parameter,Position,,,,,,,,,not-a-quantity,not-a-quantity
+Measure.Length.Radius,Parameter,Reference,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Mass.Conventional,Result,,AS2,mass,mass,,mass,QU87 mass,QU87,mass,aspect-name,proposed
 Measure.Mass.Conventional,Parameter,Mass,AS2,mass,mass,,mass,QU87 mass,QU87,mass,aspect-name,proposed
 Measure.Mass.Conventional,Parameter,Density,,,,,density-mass,,,,no-reference,no-reference
@@ -238,16 +238,16 @@ Measure.Phase.PhaseModulation,Parameter,Power,AS19,power,power,,power,QU251 reac
 Measure.Phase.PhaseModulation,Parameter,Rate,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Phase.PhaseModulation,Parameter,HighPassFilter,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Phase.PhaseModulation,Parameter,LowPassFilter,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
-Measure.Phase.PhaseModulation,Parameter,BandPassFilter,,,,,,,,,no-reference,no-reference
+Measure.Phase.PhaseModulation,Parameter,BandPassFilter,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Phase.ReflectionFactor.RF,Result,,,,,,phase,,,,no-reference,no-reference
 Measure.Phase.ReflectionFactor.RF,Parameter,Frequency,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Phase.ReflectionFactor.RF,Parameter,Power,AS19,power,power,,power,QU251 reactive power; QU94 power,QU94,power,aspect-name,proposed
-Measure.Phase.ReflectionFactor.RF,Parameter,Port,,,,,,,,,no-reference,no-reference
+Measure.Phase.ReflectionFactor.RF,Parameter,Port,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Phase.ReflectionFactor.RF,Parameter,Bandwidth,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Phase.TransmissionFactor,Result,,,,,,phase,,,,no-reference,no-reference
 Measure.Phase.TransmissionFactor,Parameter,Frequency,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Phase.TransmissionFactor,Parameter,Power,AS19,power,power,,power,QU251 reactive power; QU94 power,QU94,power,aspect-name,proposed
-Measure.Phase.TransmissionFactor,Parameter,Port,,,,,,,,,no-reference,no-reference
+Measure.Phase.TransmissionFactor,Parameter,Port,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Phase.TransmissionFactor,Parameter,Bandwidth,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Power.RF.Sinewave,Result,,AS19,power,power,,power,QU251 reactive power; QU94 power,QU94,power,aspect-name,proposed
 Measure.Power.RF.Sinewave,Parameter,Power,AS19,power,power,,power,QU251 reactive power; QU94 power,QU94,power,aspect-name,proposed
@@ -258,34 +258,34 @@ Measure.Power.Ultrasonic,Parameter,Power,AS19,power,power,,power,QU251 reactive 
 Measure.Pressure.Differential.Static,Result,,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,,,pressure-gap,unresolved
 Measure.Pressure.Differential.Static,Parameter,Pressure,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,,,pressure-gap,unresolved
 Measure.Pressure.Differential.Static,Parameter,PresureRef,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,,,pressure-gap,unresolved
-Measure.Pressure.Differential.Static,Parameter,O2.Safe,,,,,,,,,no-reference,no-reference
+Measure.Pressure.Differential.Static,Parameter,O2.Safe,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Pressure.Hydraulic.Static,Result,,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,,,pressure-gap,unresolved
 Measure.Pressure.Hydraulic.Static,Parameter,Pressure,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,,,pressure-gap,unresolved
-Measure.Pressure.Hydraulic.Static,Parameter,Fluid,,,,,,,,,no-reference,no-reference
+Measure.Pressure.Hydraulic.Static,Parameter,Fluid,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Pressure.Pneumatic.Absolute.Static,Result,,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,QU64,absolute pressure,absolute-hint,proposed
 Measure.Pressure.Pneumatic.Absolute.Static,Parameter,Pressure,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,QU64,absolute pressure,absolute-hint,proposed
-Measure.Pressure.Pneumatic.Absolute.Static,Parameter,O2.Safe,,,,,,,,,no-reference,no-reference
-Measure.Pressure.Pneumatic.Gage.Static,Result,,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,,,pressure-gap,unresolved
-Measure.Pressure.Pneumatic.Gage.Static,Parameter,Pressure,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,,,pressure-gap,unresolved
-Measure.Pressure.Pneumatic.Gage.Static,Parameter,O2.Safe,,,,,,,,,no-reference,no-reference
+Measure.Pressure.Pneumatic.Absolute.Static,Parameter,O2.Safe,,,,,,,,,not-a-quantity,not-a-quantity
+Measure.Pressure.Pneumatic.Gage.Static,Result,,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,QU65,gauge pressure,gauge-hint,proposed
+Measure.Pressure.Pneumatic.Gage.Static,Parameter,Pressure,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,QU65,gauge pressure,gauge-hint,proposed
+Measure.Pressure.Pneumatic.Gage.Static,Parameter,O2.Safe,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Ratio.AmplitudeModulation,Result,,,,,,ratio,,,,no-reference,no-reference
 Measure.Ratio.AmplitudeModulation,Parameter,Frequency,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Ratio.AmplitudeModulation,Parameter,Depth,,,,,ratio,,,,no-reference,no-reference
 Measure.Ratio.AmplitudeModulation,Parameter,Power,AS19,power,power,,power,QU251 reactive power; QU94 power,QU94,power,aspect-name,proposed
 Measure.Ratio.AmplitudeModulation,Parameter,Rate,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
-Measure.Ratio.AmplitudeModulation,Parameter,Detector,,,,,,,,,no-reference,no-reference
+Measure.Ratio.AmplitudeModulation,Parameter,Detector,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Ratio.AmplitudeModulation,Parameter,HighPassFilter,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Ratio.AmplitudeModulation,Parameter,LowPassFilter,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
-Measure.Ratio.AmplitudeModulation,Parameter,BandPassFilter,,,,,,,,,no-reference,no-reference
+Measure.Ratio.AmplitudeModulation,Parameter,BandPassFilter,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Ratio.DensityMass,Result,,,,,,ratio,,,,no-reference,no-reference
 Measure.Ratio.DensityMass,Parameter,DensityRatio,,,,,ratio,,,,no-reference,no-reference
-Measure.Ratio.DensityMass,Parameter,ReferenceMaterial,,,,,,,,,no-reference,no-reference
+Measure.Ratio.DensityMass,Parameter,ReferenceMaterial,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Ratio.DensityMass,Parameter,Temperature,AS101,thermodynamic-temperature,temperature,yes,temperature,QU54 thermodynamic temperature; QU55 ITS-90; QU56 PLTS-2000,QU54,thermodynamic temperature,aspect-name,proposed
 Measure.Ratio.DensityMass,Parameter,Pressure,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,,,pressure-gap,unresolved
 Measure.Ratio.DensityMass,Parameter,Volume,AS37,volume,volume,,volume,QU111 volume,QU111,volume,aspect-name,proposed
 Measure.Ratio.Density-Mass,Result,,,,,,ratio,,,,no-reference,no-reference
 Measure.Ratio.Density-Mass,Parameter,DensityRatio,,,,,ratio,,,,no-reference,no-reference
-Measure.Ratio.Density-Mass,Parameter,ReferenceMaterial,,,,,,,,,no-reference,no-reference
+Measure.Ratio.Density-Mass,Parameter,ReferenceMaterial,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Ratio.Density-Mass,Parameter,Temperature,AS101,thermodynamic-temperature,temperature,yes,temperature,QU54 thermodynamic temperature; QU55 ITS-90; QU56 PLTS-2000,QU54,thermodynamic temperature,aspect-name,proposed
 Measure.Ratio.Density-Mass,Parameter,Pressure,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,,,pressure-gap,unresolved
 Measure.Ratio.Density-Mass,Parameter,Volume,AS37,volume,volume,,volume,QU111 volume,QU111,volume,aspect-name,proposed
@@ -309,20 +309,20 @@ Measure.Ratio.Power.RF.Sinewave.Delta.Power,Parameter,Impedance,,,,,impedance,,,
 Measure.Ratio.Power.ReflectionFactor.RF,Result,,,,,,ratio,,,,no-reference,no-reference
 Measure.Ratio.Power.ReflectionFactor.RF,Parameter,Frequency,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Ratio.Power.ReflectionFactor.RF,Parameter,Power,AS19,power,power,,power,QU251 reactive power; QU94 power,QU94,power,aspect-name,proposed
-Measure.Ratio.Power.ReflectionFactor.RF,Parameter,Port,,,,,,,,,no-reference,no-reference
+Measure.Ratio.Power.ReflectionFactor.RF,Parameter,Port,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Ratio.Power.ReflectionFactor.RF,Parameter,Bandwidth,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Ratio.Power.TransmissionFactor,Result,,,,,,ratio,,,,no-reference,no-reference
 Measure.Ratio.Power.TransmissionFactor,Parameter,Frequency,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Ratio.Power.TransmissionFactor,Parameter,Power,AS19,power,power,,power,QU251 reactive power; QU94 power,QU94,power,aspect-name,proposed
-Measure.Ratio.Power.TransmissionFactor,Parameter,Port,,,,,,,,,no-reference,no-reference
+Measure.Ratio.Power.TransmissionFactor,Parameter,Port,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Ratio.Power.TransmissionFactor,Parameter,Bandwidth,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Ratio.Torque,Result,,,,,,torque,,,,no-reference,no-reference
 Measure.Ratio.Torque,Parameter,Input,,,,,torque,,,,no-reference,no-reference
 Measure.Ratio.Torque,Parameter,Output,,,,,torque,,,,no-reference,no-reference
 Measure.Ratio.Torque,Parameter,Ratio,,,,,ratio,,,,no-reference,no-reference
-Measure.Ratio.Torque,Parameter,Direction,,,,,,,,,no-reference,no-reference
-Measure.Ratio.Torque,Parameter,InputConnector,,,,,,,,,no-reference,no-reference
-Measure.Ratio.Torque,Parameter,OutputConnector,,,,,,,,,no-reference,no-reference
+Measure.Ratio.Torque,Parameter,Direction,,,,,,,,,not-a-quantity,not-a-quantity
+Measure.Ratio.Torque,Parameter,InputConnector,,,,,,,,,not-a-quantity,not-a-quantity
+Measure.Ratio.Torque,Parameter,OutputConnector,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Ratio.Voltage.AC.Ripple.OnDC,Result,,,,,,ratio,,,,no-reference,no-reference
 Measure.Ratio.Voltage.AC.Ripple.OnDC,Parameter,DCVoltage,AS22,electric-potential,voltage,yes,voltage,QU10 voltage; QU11 electric potential difference; QU12 electromotive force; QU13 electric potential; QU14 induced voltage,QU13,electric potential,aspect-name,proposed
 Measure.Ratio.Voltage.AC.Ripple.OnDC,Parameter,Impedance,,,,,impedance,,,,no-reference,no-reference
@@ -330,7 +330,7 @@ Measure.Ratio.Voltage.AC.Ripple.OnDC,Parameter,Bandwidth,AS12,frequency,frequenc
 Measure.Ratio.Voltage.AC.Sinewave.Delta.Frequency,Result,,AS22,electric-potential,voltage,yes,voltage,QU10 voltage; QU11 electric potential difference; QU12 electromotive force; QU13 electric potential; QU14 induced voltage,QU13,electric potential,aspect-name,proposed
 Measure.Ratio.Voltage.AC.Sinewave.Delta.Frequency,Parameter,Voltage,AS22,electric-potential,voltage,yes,voltage,QU10 voltage; QU11 electric potential difference; QU12 electromotive force; QU13 electric potential; QU14 induced voltage,QU13,electric potential,aspect-name,proposed
 Measure.Ratio.Voltage.AC.Sinewave.Delta.Frequency,Parameter,Frequency,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
-Measure.Ratio.Voltage.AC.Sinewave.Delta.Frequency,Parameter,UUT.Input,,,,,,,,,no-reference,no-reference
+Measure.Ratio.Voltage.AC.Sinewave.Delta.Frequency,Parameter,UUT.Input,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Ratio.Voltage.AC.Sinewave.Delta.Frequency,Parameter,FrequencyRef,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Ratio.Voltage.AC.Sinewave.Delta.Voltage,Result,,,,,,ratio,,,,no-reference,no-reference
 Measure.Ratio.Voltage.AC.Sinewave.Delta.Voltage,Parameter,Voltage,AS22,electric-potential,voltage,yes,voltage,QU10 voltage; QU11 electric potential difference; QU12 electromotive force; QU13 electric potential; QU14 induced voltage,QU13,electric potential,aspect-name,proposed
@@ -339,14 +339,14 @@ Measure.Ratio.Voltage.AC.Sinewave.Delta.Voltage,Parameter,Frequency,AS12,frequen
 Measure.Ratio.Voltage.AC.Sinewave.Delta.Voltage,Parameter,Impedance,,,,,impedance,,,,no-reference,no-reference
 Measure.Resistance,Result,,AS24,electric-resistance,electric resistance,,resistance,QU98 electric resistance,QU98,electric resistance,aspect-name,proposed
 Measure.Resistance,Parameter,Resistance,AS24,electric-resistance,electric resistance,,resistance,QU98 electric resistance,QU98,electric resistance,aspect-name,proposed
-Measure.Resistance,Parameter,Wire,,,,,,,,,no-reference,no-reference
+Measure.Resistance,Parameter,Wire,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Resistance,Parameter,Voltage,AS22,electric-potential,voltage,yes,voltage,QU10 voltage; QU11 electric potential difference; QU12 electromotive force; QU13 electric potential; QU14 induced voltage,QU13,electric potential,aspect-name,proposed
 Measure.Resistance,Parameter,Current,AS5,electric-current,electric current,,current,QU88 electric current,QU88,electric current,aspect-name,proposed
 Measure.Temperature,Result,,AS101,thermodynamic-temperature,temperature,yes,temperature,QU54 thermodynamic temperature; QU55 ITS-90; QU56 PLTS-2000,QU54,thermodynamic temperature,aspect-name,proposed
 Measure.Temperature,Parameter,Temperature,AS101,thermodynamic-temperature,temperature,yes,temperature,QU54 thermodynamic temperature; QU55 ITS-90; QU56 PLTS-2000,QU54,thermodynamic temperature,aspect-name,proposed
 Measure.Temperature.Radiometric,Result,,AS101,thermodynamic-temperature,temperature,yes,temperature,QU54 thermodynamic temperature; QU55 ITS-90; QU56 PLTS-2000,QU54,thermodynamic temperature,aspect-name,proposed
 Measure.Temperature.Radiometric,Parameter,Temperature,AS101,thermodynamic-temperature,temperature,yes,temperature,QU54 thermodynamic temperature; QU55 ITS-90; QU56 PLTS-2000,QU54,thermodynamic temperature,aspect-name,proposed
-Measure.Temperature.Radiometric,Parameter,Emissivity,,,,,,,,,no-reference,no-reference
+Measure.Temperature.Radiometric,Parameter,Emissivity,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Temperature.Radiometric,Parameter,Distance,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Measure.Temperature.Simulated.PRT,Result,,AS101,ITS90,temperature,,temperature,,QU55,ITS-90,remapped-aspect,proposed
 Measure.Temperature.Simulated.PRT,Parameter,Temperature,AS101,ITS90,temperature,,temperature,,QU55,ITS-90,remapped-aspect,proposed
@@ -356,25 +356,25 @@ Measure.Temperature.Simulated.RTD,Parameter,Temperature,AS101,thermodynamic-temp
 Measure.Temperature.Simulated.RTD,Parameter,Resistance,AS24,electric-resistance,electric resistance,,resistance,QU98 electric resistance,QU98,electric resistance,aspect-name,proposed
 Measure.Temperature.Simulated.Thermocouple,Result,,AS101,thermodynamic-temperature,temperature,yes,temperature,QU54 thermodynamic temperature; QU55 ITS-90; QU56 PLTS-2000,QU54,thermodynamic temperature,aspect-name,proposed
 Measure.Temperature.Simulated.Thermocouple,Parameter,Temperature,AS101,thermodynamic-temperature,temperature,yes,temperature,QU54 thermodynamic temperature; QU55 ITS-90; QU56 PLTS-2000,QU54,thermodynamic temperature,aspect-name,proposed
-Measure.Temperature.Simulated.Thermocouple,Parameter,ThermocoupleType,,,,,,,,,no-reference,no-reference
+Measure.Temperature.Simulated.Thermocouple,Parameter,ThermocoupleType,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Temperature.Simulated.Thermocouple,Parameter,Voltage,AS22,electric-potential,voltage,yes,voltage,QU10 voltage; QU11 electric potential difference; QU12 electromotive force; QU13 electric potential; QU14 induced voltage,QU13,electric potential,aspect-name,proposed
 Measure.Time,Result,,AS4,time,time,,time,QU8 time; QU9 period,QU8,time,aspect-name,proposed
 Measure.Time,Parameter,Time,AS4,time,time,,time,QU8 time; QU9 period,QU8,time,aspect-name,proposed
 Measure.Time.Transition,Result,,AS4,time,time,,time,QU8 time; QU9 period,QU8,time,aspect-name,proposed
-Measure.Time.Transition,Parameter,Transition,,,,,,,,,no-reference,no-reference
+Measure.Time.Transition,Parameter,Transition,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Time.Transition,Parameter,Time,AS4,time,time,,time,QU8 time; QU9 period,QU8,time,aspect-name,proposed
-Measure.Time.Transition,Parameter,Type,,,,,,,,,no-reference,no-reference
-Measure.Time.Transition,Parameter,Voltage,,,,,,,,,no-reference,no-reference
+Measure.Time.Transition,Parameter,Type,,,,,,,,,not-a-quantity,not-a-quantity
+Measure.Time.Transition,Parameter,Voltage,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Time.Transition,Parameter,Impedance,,,,,impedance,,,,no-reference,no-reference
 Measure.Torque,Result,,,,,,torque,,,,no-reference,no-reference
 Measure.Torque,Parameter,Torque,,,,,torque,,,,no-reference,no-reference
-Measure.Torque,Parameter,Direction,,,,,,,,,no-reference,no-reference
-Measure.Torque,Parameter,Connector,,,,,,,,,no-reference,no-reference
+Measure.Torque,Parameter,Direction,,,,,,,,,not-a-quantity,not-a-quantity
+Measure.Torque,Parameter,Connector,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Torque.HydraulicPressure,Result,,,,,,torque,,,,no-reference,no-reference
 Measure.Torque.HydraulicPressure,Parameter,Torque,,,,,torque,,,,no-reference,no-reference
 Measure.Torque.HydraulicPressure,Parameter,Pressure,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,,,pressure-gap,unresolved
-Measure.Torque.HydraulicPressure,Parameter,Direction,,,,,,,,,no-reference,no-reference
-Measure.Torque.HydraulicPressure,Parameter,Connector,,,,,,,,,no-reference,no-reference
+Measure.Torque.HydraulicPressure,Parameter,Direction,,,,,,,,,not-a-quantity,not-a-quantity
+Measure.Torque.HydraulicPressure,Parameter,Connector,,,,,,,,,not-a-quantity,not-a-quantity
 Measure.Voltage.AC,Result,,AS22,electric-potential,voltage,yes,voltage,QU10 voltage; QU11 electric potential difference; QU12 electromotive force; QU13 electric potential; QU14 induced voltage,QU13,electric potential,aspect-name,proposed
 Measure.Voltage.AC,Parameter,Voltage,AS22,electric-potential,voltage,yes,voltage,QU10 voltage; QU11 electric potential difference; QU12 electromotive force; QU13 electric potential; QU14 induced voltage,QU13,electric potential,aspect-name,proposed
 Measure.Voltage.AC,Parameter,Frequency,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
@@ -390,25 +390,25 @@ Measure.Voltage.AC.Trianglewave,Parameter,Voltage,AS22,electric-potential,voltag
 Measure.Voltage.AC.Trianglewave,Parameter,Frequency,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Measure.Voltage.DC,Result,,AS22,electric-potential,voltage,yes,voltage,QU10 voltage; QU11 electric potential difference; QU12 electromotive force; QU13 electric potential; QU14 induced voltage,QU13,electric potential,aspect-name,proposed
 Measure.Voltage.DC,Parameter,Voltage,AS22,electric-potential,voltage,yes,voltage,QU10 voltage; QU11 electric potential difference; QU12 electromotive force; QU13 electric potential; QU14 induced voltage,QU13,electric potential,aspect-name,proposed
-Measure.Voltage.DC,Parameter,UUT.Input,,,,,,,,,no-reference,no-reference
+Measure.Voltage.DC,Parameter,UUT.Input,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Acceleration,Result,,AS39,acceleration,acceleration,,acceleration,QU113 acceleration,QU113,acceleration,aspect-name,proposed
 Source.Acceleration,Parameter,Acceleration,AS39,acceleration,acceleration,,acceleration,QU113 acceleration,QU113,acceleration,aspect-name,proposed
 Source.Acceleration,Parameter,Time,AS4,time,time,,time,QU8 time; QU9 period,QU8,time,aspect-name,proposed
 Source.Acceleration,Parameter,Distance,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Source.Acceleration.Shock,Result,,AS39,acceleration,acceleration,,acceleration,QU113 acceleration,QU113,acceleration,aspect-name,proposed
-Source.Acceleration.Shock,Parameter,OutputType,,,,,,,,,no-reference,no-reference
-Source.Acceleration.Shock,Parameter,Sensitivity,,,,,,,,,no-reference,no-reference
+Source.Acceleration.Shock,Parameter,OutputType,,,,,,,,,not-a-quantity,not-a-quantity
+Source.Acceleration.Shock,Parameter,Sensitivity,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Acceleration.Shock,Parameter,Acceleration,AS39,acceleration,acceleration,,acceleration,QU113 acceleration,QU113,acceleration,aspect-name,proposed
-Source.Acceleration.Shock,Parameter,Axis,,,,,,,,,no-reference,no-reference
+Source.Acceleration.Shock,Parameter,Axis,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Acceleration.Shock,Parameter,ExcitationVoltage,AS22,electric-potential,voltage,yes,voltage,QU10 voltage; QU11 electric potential difference; QU12 electromotive force; QU13 electric potential; QU14 induced voltage,QU13,electric potential,aspect-name,proposed
-Source.Acceleration.Shock,Parameter,Position,,,,,,,,,no-reference,no-reference
+Source.Acceleration.Shock,Parameter,Position,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Acceleration.Vibration,Result,,AS39,acceleration,acceleration,,acceleration,QU113 acceleration,QU113,acceleration,aspect-name,proposed
 Source.Acceleration.Vibration,Parameter,Acceleration,AS39,acceleration,acceleration,,acceleration,QU113 acceleration,QU113,acceleration,aspect-name,proposed
 Source.Acceleration.Vibration,Parameter,Frequency,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
-Source.Acceleration.Vibration,Parameter,OutputType,,,,,,,,,no-reference,no-reference
-Source.Acceleration.Vibration,Parameter,Sensitivity,,,,,,,,,no-reference,no-reference
-Source.Acceleration.Vibration,Parameter,Axis,,,,,,,,,no-reference,no-reference
-Source.Acceleration.Vibration,Parameter,Position,,,,,,,,,no-reference,no-reference
+Source.Acceleration.Vibration,Parameter,OutputType,,,,,,,,,not-a-quantity,not-a-quantity
+Source.Acceleration.Vibration,Parameter,Sensitivity,,,,,,,,,not-a-quantity,not-a-quantity
+Source.Acceleration.Vibration,Parameter,Axis,,,,,,,,,not-a-quantity,not-a-quantity
+Source.Acceleration.Vibration,Parameter,Position,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Acceleration.Vibration,Parameter,ExcitationVoltage,AS22,electric-potential,voltage,yes,voltage,QU10 voltage; QU11 electric potential difference; QU12 electromotive force; QU13 electric potential; QU14 induced voltage,QU13,electric potential,aspect-name,proposed
 Source.Capacitance,Result,,AS23,capacitance,capacitance,,capacitance,QU97 electric capacitance,QU97,electric capacitance,single-quantity,review
 Source.Capacitance,Parameter,Capacitance,AS23,capacitance,capacitance,,capacitance,QU97 electric capacitance,QU97,electric capacitance,single-quantity,review
@@ -418,7 +418,7 @@ Source.Conductance,Result,,AS25,electric-conductance,electric conductance,,condu
 Source.Conductance,Parameter,Conductance,AS25,electric-conductance,electric conductance,,conductance,QU99 electric conductance,QU99,electric conductance,aspect-name,proposed
 Source.Conductivity,Result,,AS91,conductivity,electric conductivity,yes,conductivity,QU156 electric conductivity,QU156,electric conductivity,single-quantity,review
 Source.Conductivity,Parameter,Conductivity,AS91,conductivity,electric conductivity,yes,conductivity,QU156 electric conductivity,QU156,electric conductivity,single-quantity,review
-Source.Conductivity,Parameter,Solution,,,,,,,,,no-reference,no-reference
+Source.Conductivity,Parameter,Solution,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Conductivity,Parameter,Resistance,AS24,electric-resistance,electric resistance,,resistance,QU98 electric resistance,QU98,electric resistance,aspect-name,proposed
 Source.Current,Result,,AS5,electric-current,electric current,,current,QU88 electric current,QU88,electric current,aspect-name,proposed
 Source.Current,Parameter,Current,AS5,electric-current,electric current,,current,QU88 electric current,QU88,electric current,aspect-name,proposed
@@ -475,13 +475,13 @@ Source.Density-Mass.Solid,Parameter,NominalVolume,AS37,volume,volume,,volume,QU1
 Source.Density-Mass.Solid,Parameter,Mass,AS2,mass,mass,,mass,QU87 mass,QU87,mass,aspect-name,proposed
 Source.Force,Result,,AS13,force,force,,force,QU93 force,QU93,force,aspect-name,proposed
 Source.Force,Parameter,Force,AS13,force,force,,force,QU93 force,QU93,force,aspect-name,proposed
-Source.Force,Parameter,Mode,,,,,,,,,no-reference,no-reference
-Source.Force,Parameter,Direction,,,,,,,,,no-reference,no-reference
-Source.Force,Parameter,Bridge,,,,,,,,,no-reference,no-reference
+Source.Force,Parameter,Mode,,,,,,,,,not-a-quantity,not-a-quantity
+Source.Force,Parameter,Direction,,,,,,,,,not-a-quantity,not-a-quantity
+Source.Force,Parameter,Bridge,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Force,Parameter,ExcitationVoltage,AS22,electric-potential,voltage,yes,voltage,QU10 voltage; QU11 electric potential difference; QU12 electromotive force; QU13 electric potential; QU14 induced voltage,QU13,electric potential,aspect-name,proposed
 Source.Force,Parameter,Current,AS5,electric-current,electric current,,current,QU88 electric current,QU88,electric current,aspect-name,proposed
-Source.Force,Parameter,OutputSensitivity,,,,,,,,,no-reference,no-reference
-Source.Force,Parameter,Adapters,,,,,,,,,no-reference,no-reference
+Source.Force,Parameter,OutputSensitivity,,,,,,,,,not-a-quantity,not-a-quantity
+Source.Force,Parameter,Adapters,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Frequency.AC.Sinewave,Result,,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Source.Frequency.AC.Sinewave,Parameter,Frequency,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Source.Frequency.AC.Sinewave,Parameter,Voltage,AS22,electric-potential,voltage,yes,voltage,QU10 voltage; QU11 electric potential difference; QU12 electromotive force; QU13 electric potential; QU14 induced voltage,QU13,electric potential,aspect-name,proposed
@@ -507,37 +507,37 @@ Source.Length,Parameter,StartPointZ,AS3,length,length,,length,QU50 length; QU51 
 Source.Length,Parameter,EndPointX,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Source.Length,Parameter,EndPointY,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Source.Length,Parameter,EndPointZ,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
-Source.Length,Parameter,Reference,,,,,,,,,no-reference,no-reference
+Source.Length,Parameter,Reference,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Length.Circumference,Result,,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Source.Length.Circumference,Parameter,Length,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
-Source.Length.Circumference,Parameter,Type,,,,,,,,,no-reference,no-reference
-Source.Length.Circumference,Parameter,Position,,,,,,,,,no-reference,no-reference
-Source.Length.Circumference,Parameter,Reference,,,,,,,,,no-reference,no-reference
+Source.Length.Circumference,Parameter,Type,,,,,,,,,not-a-quantity,not-a-quantity
+Source.Length.Circumference,Parameter,Position,,,,,,,,,not-a-quantity,not-a-quantity
+Source.Length.Circumference,Parameter,Reference,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Length.Diameter,Result,,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Source.Length.Diameter,Parameter,Length,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
-Source.Length.Diameter,Parameter,Type,,,,,,,,,no-reference,no-reference
-Source.Length.Diameter,Parameter,Position,,,,,,,,,no-reference,no-reference
-Source.Length.Diameter,Parameter,Reference,,,,,,,,,no-reference,no-reference
+Source.Length.Diameter,Parameter,Type,,,,,,,,,not-a-quantity,not-a-quantity
+Source.Length.Diameter,Parameter,Position,,,,,,,,,not-a-quantity,not-a-quantity
+Source.Length.Diameter,Parameter,Reference,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Length.Form.Perpendicularity,Result,,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Source.Length.Form.Perpendicularity,Parameter,Distance,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
-Source.Length.Form.Perpendicularity,Parameter,Surface,,,,,,,,,no-reference,no-reference
+Source.Length.Form.Perpendicularity,Parameter,Surface,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Length.Form.Perpendicularity,Parameter,StartPointX,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Source.Length.Form.Perpendicularity,Parameter,StartPointY,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Source.Length.Form.Perpendicularity,Parameter,EndPointX,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Source.Length.Form.Perpendicularity,Parameter,EndPointY,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Source.Length.Form.Perpendicularity,Parameter,Resolution,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
-Source.Length.Form.Perpendicularity,Parameter,Reference,,,,,,,,,no-reference,no-reference
+Source.Length.Form.Perpendicularity,Parameter,Reference,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Length.Form.Roundness,Result,,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Source.Length.Form.Roundness,Parameter,Diameter,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Source.Length.Form.Roundness,Parameter,Height,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
-Source.Length.Form.Roundness,Parameter,NumberOfPoints,,,,,,,,,no-reference,no-reference
+Source.Length.Form.Roundness,Parameter,NumberOfPoints,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Length.Form.Roundness,Parameter,StartAngle,AS10,plane-angle,angle,yes,plane-angle,QU57 plane angle; QU58 phase angle,QU57,plane angle,aspect-name,proposed
 Source.Length.Form.Roundness,Parameter,StopAngle,AS10,plane-angle,angle,yes,plane-angle,QU57 plane angle; QU58 phase angle,QU57,plane angle,aspect-name,proposed
-Source.Length.Form.Roundness,Parameter,Reference,,,,,,,,,no-reference,no-reference
+Source.Length.Form.Roundness,Parameter,Reference,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Length.Form.Sphericity,Result,,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Source.Length.Form.Sphericity,Parameter,Sphericity,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Source.Length.Form.Sphericity,Parameter,Height,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
-Source.Length.Form.Sphericity,Parameter,NumberOfPoints,,,,,,,,,no-reference,no-reference
+Source.Length.Form.Sphericity,Parameter,NumberOfPoints,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Length.Form.Sphericity,Parameter,StartAngle,AS10,plane-angle,angle,yes,plane-angle,QU57 plane angle; QU58 phase angle,QU57,plane angle,aspect-name,proposed
 Source.Length.Form.Sphericity,Parameter,StopAngle,AS10,plane-angle,angle,yes,plane-angle,QU57 plane angle; QU58 phase angle,QU57,plane angle,aspect-name,proposed
 Source.Length.Form.Sphericity,Parameter,Reference,AS10,plane-angle,angle,yes,plane-angle,QU57 plane angle; QU58 phase angle,QU57,plane angle,aspect-name,proposed
@@ -547,13 +547,13 @@ Source.Length.Form.Straightness.Surface,Parameter,StartPointX,AS3,length,length,
 Source.Length.Form.Straightness.Surface,Parameter,StartPointY,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Source.Length.Form.Straightness.Surface,Parameter,EndPointX,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Source.Length.Form.Straightness.Surface,Parameter,EndPointY,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
-Source.Length.Form.Straightness.Surface,Parameter,NumberOfPoints,,,,,,,,,no-reference,no-reference
-Source.Length.Form.Straightness.Surface,Parameter,Reference,,,,,,,,,no-reference,no-reference
+Source.Length.Form.Straightness.Surface,Parameter,NumberOfPoints,,,,,,,,,not-a-quantity,not-a-quantity
+Source.Length.Form.Straightness.Surface,Parameter,Reference,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Length.Radius,Result,,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Source.Length.Radius,Parameter,Length,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
-Source.Length.Radius,Parameter,Type,,,,,,,,,no-reference,no-reference
-Source.Length.Radius,Parameter,Position,,,,,,,,,no-reference,no-reference
-Source.Length.Radius,Parameter,Reference,,,,,,,,,no-reference,no-reference
+Source.Length.Radius,Parameter,Type,,,,,,,,,not-a-quantity,not-a-quantity
+Source.Length.Radius,Parameter,Position,,,,,,,,,not-a-quantity,not-a-quantity
+Source.Length.Radius,Parameter,Reference,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Mass.Apparent,Result,,AS2,mass,mass,,mass,QU87 mass,QU87,mass,aspect-name,proposed
 Source.Mass.Apparent,Parameter,Mass,AS2,mass,mass,,mass,QU87 mass,QU87,mass,aspect-name,proposed
 Source.Mass.Conventional,Result,,AS2,mass,mass,,mass,QU87 mass,QU87,mass,aspect-name,proposed
@@ -592,32 +592,32 @@ Source.Power.RF.Sinewave,Parameter,Frequency,AS12,frequency,frequency,,frequency
 Source.Power.RF.Sinewave,Parameter,Impedance,,,,,impedance,,,,no-reference,no-reference
 Source.Pressure.Hydraulic.Static,Result,,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,,,pressure-gap,unresolved
 Source.Pressure.Hydraulic.Static,Parameter,Presure,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,,,pressure-gap,unresolved
-Source.Pressure.Hydraulic.Static,Parameter,Fluid,,,,,,,,,no-reference,no-reference
+Source.Pressure.Hydraulic.Static,Parameter,Fluid,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Pressure.Pneumatic.Absolute.Static,Result,,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,QU64,absolute pressure,absolute-hint,proposed
 Source.Pressure.Pneumatic.Absolute.Static,Parameter,Pressure,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,QU64,absolute pressure,absolute-hint,proposed
-Source.Pressure.Pneumatic.Absolute.Static,Parameter,O2.Safe,,,,,,,,,no-reference,no-reference
+Source.Pressure.Pneumatic.Absolute.Static,Parameter,O2.Safe,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Pressure.Pneumatic.Differential.Static,Result,,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,,,pressure-gap,unresolved
 Source.Pressure.Pneumatic.Differential.Static,Parameter,Pressure,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,,,pressure-gap,unresolved
-Source.Pressure.Pneumatic.Differential.Static,Parameter,O2.Safe,,,,,,,,,no-reference,no-reference
-Source.Pressure.Pneumatic.Gage.Static,Result,,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,,,pressure-gap,unresolved
-Source.Pressure.Pneumatic.Gage.Static,Parameter,Pressure,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,,,pressure-gap,unresolved
-Source.Pressure.Pneumatic.Gage.Static,Parameter,O2.Safe,,,,,,,,,no-reference,no-reference
+Source.Pressure.Pneumatic.Differential.Static,Parameter,O2.Safe,,,,,,,,,not-a-quantity,not-a-quantity
+Source.Pressure.Pneumatic.Gage.Static,Result,,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,QU65,gauge pressure,gauge-hint,proposed
+Source.Pressure.Pneumatic.Gage.Static,Parameter,Pressure,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,QU65,gauge pressure,gauge-hint,proposed
+Source.Pressure.Pneumatic.Gage.Static,Parameter,O2.Safe,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Ratio.Acceleration.Delta.Amplitude,Result,,,,,,ratio,,,,no-reference,no-reference
-Source.Ratio.Acceleration.Delta.Amplitude,Parameter,OutputType,,,,,,,,,no-reference,no-reference
-Source.Ratio.Acceleration.Delta.Amplitude,Parameter,Sensitivity,,,,,,,,,no-reference,no-reference
+Source.Ratio.Acceleration.Delta.Amplitude,Parameter,OutputType,,,,,,,,,not-a-quantity,not-a-quantity
+Source.Ratio.Acceleration.Delta.Amplitude,Parameter,Sensitivity,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Ratio.Acceleration.Delta.Amplitude,Parameter,Frequency,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Source.Ratio.Acceleration.Delta.Amplitude,Parameter,Acceleration,AS39,acceleration,acceleration,,acceleration,QU113 acceleration,QU113,acceleration,aspect-name,proposed
 Source.Ratio.Acceleration.Delta.Amplitude,Parameter,AccelerationRef,AS39,acceleration,acceleration,,acceleration,QU113 acceleration,QU113,acceleration,aspect-name,proposed
-Source.Ratio.Acceleration.Delta.Amplitude,Parameter,Axis,,,,,,,,,no-reference,no-reference
+Source.Ratio.Acceleration.Delta.Amplitude,Parameter,Axis,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Ratio.Acceleration.Delta.Amplitude,Parameter,Displacement,AS3,length,length,,length,QU50 length; QU51 wavelength,QU50,length,aspect-name,proposed
 Source.Ratio.Acceleration.Delta.Amplitude,Parameter,ExcitationVoltage,AS22,electric-potential,voltage,yes,voltage,QU10 voltage; QU11 electric potential difference; QU12 electromotive force; QU13 electric potential; QU14 induced voltage,QU13,electric potential,aspect-name,proposed
-Source.Ratio.Acceleration.Delta.Amplitude,Parameter,Position,,,,,,,,,no-reference,no-reference
+Source.Ratio.Acceleration.Delta.Amplitude,Parameter,Position,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Ratio.Acceleration.Delta.Frequency,Result,,,,,,ratio,,,,no-reference,no-reference
-Source.Ratio.Acceleration.Delta.Frequency,Parameter,OutputQuantity,,,,,,,,,no-reference,no-reference
-Source.Ratio.Acceleration.Delta.Frequency,Parameter,Sensitivity,,,,,,,,,no-reference,no-reference
+Source.Ratio.Acceleration.Delta.Frequency,Parameter,OutputQuantity,,,,,,,,,not-a-quantity,not-a-quantity
+Source.Ratio.Acceleration.Delta.Frequency,Parameter,Sensitivity,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Ratio.Acceleration.Delta.Frequency,Parameter,FrequencyRef,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
 Source.Ratio.Acceleration.Delta.Frequency,Parameter,Frequency,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed
-Source.Ratio.Acceleration.Delta.Frequency,Parameter,Axis,,,,,,,,,no-reference,no-reference
+Source.Ratio.Acceleration.Delta.Frequency,Parameter,Axis,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Ratio.Acceleration.Delta.Frequency,Parameter,Acceleration,AS39,acceleration,acceleration,,acceleration,QU113 acceleration,QU113,acceleration,aspect-name,proposed
 Source.Ratio.Acceleration.Delta.Frequency,Parameter,ExcitationVoltage,AS22,electric-potential,voltage,yes,voltage,QU10 voltage; QU11 electric potential difference; QU12 electromotive force; QU13 electric potential; QU14 induced voltage,QU13,electric potential,aspect-name,proposed
 Source.Ratio.Humidity,Result,,,,,,ratio,,,,no-reference,no-reference
@@ -646,17 +646,17 @@ Source.Ratio.Voltage.AC.Sinewave.Delta.Voltage,Parameter,Frequency,AS12,frequenc
 Source.Ratio.Voltage.AC.Sinewave.Delta.Voltage,Parameter,Impedance,,,,,impedance,,,,no-reference,no-reference
 Source.Resistance,Result,,AS24,electric-resistance,electric resistance,,resistance,QU98 electric resistance,QU98,electric resistance,aspect-name,proposed
 Source.Resistance,Parameter,Resistance,AS24,electric-resistance,electric resistance,,resistance,QU98 electric resistance,QU98,electric resistance,aspect-name,proposed
-Source.Resistance,Parameter,Wire,,,,,,,,,no-reference,no-reference
+Source.Resistance,Parameter,Wire,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Resistance,Parameter,Voltage,AS22,electric-potential,voltage,yes,voltage,QU10 voltage; QU11 electric potential difference; QU12 electromotive force; QU13 electric potential; QU14 induced voltage,QU13,electric potential,aspect-name,proposed
 Source.Resistance,Parameter,Current,AS5,electric-current,electric current,,current,QU88 electric current,QU88,electric current,aspect-name,proposed
 Source.Temperature,Result,,AS101,thermodynamic-temperature,temperature,yes,temperature,QU54 thermodynamic temperature; QU55 ITS-90; QU56 PLTS-2000,QU54,thermodynamic temperature,aspect-name,proposed
 Source.Temperature,Parameter,Temperature,AS101,thermodynamic-temperature,temperature,yes,temperature,QU54 thermodynamic temperature; QU55 ITS-90; QU56 PLTS-2000,QU54,thermodynamic temperature,aspect-name,proposed
 Source.Temperature.FixedPoint,Result,,AS101,ITS90,temperature,,temperature,,QU55,ITS-90,remapped-aspect,proposed
-Source.Temperature.FixedPoint,Parameter,Substance,,,,,,,,,no-reference,no-reference
+Source.Temperature.FixedPoint,Parameter,Substance,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Temperature.FixedPoint,Parameter,Temperature,AS101,ITS90,temperature,,temperature,,QU55,ITS-90,remapped-aspect,proposed
 Source.Temperature.FixedPoint,Parameter,Pressure,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,,,pressure-gap,unresolved
 Source.Temperature.FixedPoint.ITS90,Result,,AS101,ITS90,temperature,,temperature,,QU55,ITS-90,remapped-aspect,proposed
-Source.Temperature.FixedPoint.ITS90,Parameter,Substance,,,,,,,,,no-reference,no-reference
+Source.Temperature.FixedPoint.ITS90,Parameter,Substance,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Temperature.FixedPoint.ITS90,Parameter,Temperature,AS101,ITS90,temperature,,temperature,,QU55,ITS-90,remapped-aspect,proposed
 Source.Temperature.FixedPoint.ITS90,Parameter,Pressure,AS14,pressure,ratio force to area,yes,pressure,QU64 absolute pressure; QU65 gauge pressure; QU66 ambient pressure; QU67 normal stress; QU68 shear stress; QU86 stress,,,pressure-gap,unresolved
 Source.Temperature.Radiometric,Result,,AS101,thermodynamic-temperature,temperature,yes,temperature,QU54 thermodynamic temperature; QU55 ITS-90; QU56 PLTS-2000,QU54,thermodynamic temperature,aspect-name,proposed
@@ -671,7 +671,7 @@ Source.Temperature.Simulated.RTD,Parameter,Temperature,AS101,thermodynamic-tempe
 Source.Temperature.Simulated.RTD,Parameter,Resistance,AS24,electric-resistance,electric resistance,,resistance,QU98 electric resistance,QU98,electric resistance,aspect-name,proposed
 Source.Temperature.Simulated.Thermocouple,Result,,AS101,thermodynamic-temperature,temperature,yes,temperature,QU54 thermodynamic temperature; QU55 ITS-90; QU56 PLTS-2000,QU54,thermodynamic temperature,aspect-name,proposed
 Source.Temperature.Simulated.Thermocouple,Parameter,Temperature,AS101,thermodynamic-temperature,temperature,yes,temperature,QU54 thermodynamic temperature; QU55 ITS-90; QU56 PLTS-2000,QU54,thermodynamic temperature,aspect-name,proposed
-Source.Temperature.Simulated.Thermocouple,Parameter,ThermocoupleType,,,,,,,,,no-reference,no-reference
+Source.Temperature.Simulated.Thermocouple,Parameter,ThermocoupleType,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Temperature.Simulated.Thermocouple,Parameter,Voltage,AS22,electric-potential,voltage,yes,voltage,QU10 voltage; QU11 electric potential difference; QU12 electromotive force; QU13 electric potential; QU14 induced voltage,QU13,electric potential,aspect-name,proposed
 Source.Time.Marker,Result,,AS4,time,time,,time,QU8 time; QU9 period,QU8,time,aspect-name,proposed
 Source.Time.Marker,Parameter,Period,AS4,time,time,,time,QU8 time; QU9 period,QU8,time,aspect-name,proposed
@@ -683,8 +683,8 @@ Source.Time.Squarewave,Parameter,Voltage,AS22,electric-potential,voltage,yes,vol
 Source.Time.Squarewave,Parameter,Impedance,,,,,impedance,,,,no-reference,no-reference
 Source.Torque,Result,,,,,,torque,,,,no-reference,no-reference
 Source.Torque,Parameter,Torque,,,,,torque,,,,no-reference,no-reference
-Source.Torque,Parameter,Direction,,,,,,,,,no-reference,no-reference
-Source.Torque,Parameter,Connector,,,,,,,,,no-reference,no-reference
+Source.Torque,Parameter,Direction,,,,,,,,,not-a-quantity,not-a-quantity
+Source.Torque,Parameter,Connector,,,,,,,,,not-a-quantity,not-a-quantity
 Source.Voltage.AC.Sinewave,Result,,AS22,electric-potential,voltage,yes,voltage,QU10 voltage; QU11 electric potential difference; QU12 electromotive force; QU13 electric potential; QU14 induced voltage,QU13,electric potential,aspect-name,proposed
 Source.Voltage.AC.Sinewave,Parameter,Voltage,AS22,electric-potential,voltage,yes,voltage,QU10 voltage; QU11 electric potential difference; QU12 electromotive force; QU13 electric potential; QU14 induced voltage,QU13,electric potential,aspect-name,proposed
 Source.Voltage.AC.Sinewave,Parameter,Frequency,AS12,frequency,frequency,,frequency,QU92 frequency,QU92,frequency,aspect-name,proposed

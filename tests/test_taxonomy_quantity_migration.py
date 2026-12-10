@@ -58,11 +58,20 @@ class TaxonomyQuantityMigrationTest(unittest.TestCase):
                 with self.subTest(ref=ref.key):
                     self.assertTrue(self.mlayer.links(ref.aspect_id, ref.quantity_id))
 
-    def test_absolute_pressure_only_for_absolute_taxa(self):
-        absolute = [r for r in self.refs if r.quantity_id == "QU64"]
-        self.assertTrue(absolute)
-        for ref in absolute:
-            self.assertIn(".Absolute.", ref.taxon, ref.key)
+    def test_absolute_and_gauge_pressure_only_for_their_taxa(self):
+        for quantity_id, hint in (("QU64", ".Absolute."), ("QU65", ".Gage.")):
+            refs = [r for r in self.refs if r.quantity_id == quantity_id]
+            self.assertTrue(refs, quantity_id)
+            for ref in refs:
+                self.assertIn(hint, ref.taxon, ref.key)
+
+    def test_parameters_without_uom_quantity_are_not_gaps(self):
+        for ref in self.refs:
+            if ref.attrs is None:
+                with self.subTest(ref=ref.key):
+                    expected = "not-a-quantity" if ref.element == "Parameter" and not ref.uom_quantity \
+                        else "no-reference"
+                    self.assertEqual(ref.status, expected)
 
     def test_diff_is_attribute_only(self):
         before, after = self.source.splitlines(), self.migrated.splitlines()
