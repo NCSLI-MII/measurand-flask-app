@@ -7,6 +7,8 @@ Crawler protection: every public page, and every link on it, must work.
 * Starting from those pages, every same-origin link (``href`` and the ``URL``
   attributes of the Graphviz diagrams) is followed. Each must return 200: no
   5xx, no 404 and no redirect (links should be canonical).
+* Retired URLs kept as permanent redirects (REDIRECT_ENDPOINTS) are not linked;
+  they must return 301 to a page that returns 200.
 
 The crawl runs against the minimal dataset and against the database init.sh
 deploys: pinned resources plus the KCDB CMCs (tests/seeded.py). /admin is
@@ -28,16 +30,21 @@ LINK = re.compile(r'(?:href|URL)="([^"#]*)')
 SKIP_PREFIXES = ("/admin", "/static")
 CMC_DETAIL = re.compile(r"^/kcdbcmc/\d+/export/json$")
 CMC_DETAIL_SAMPLE = 300
+# Retired URLs kept as permanent redirects (not linked from any page; checked separately).
+REDIRECT_ENDPOINTS = {"main.quantity_object_redirect"}
 
 
-def route_urls(app) -> tuple[list[str], list[str]]:
-    """(urls for every public GET rule, rules whose parameters are not in IDS)."""
+def route_urls(app, redirects: bool = False) -> tuple[list[str], list[str]]:
+    """(urls for every public GET rule, rules whose parameters are not in IDS); with
+    redirects=True, only the REDIRECT_ENDPOINTS rules."""
     urls, uncovered = [], []
     with app.test_request_context():
         from flask import url_for
 
         for rule in app.url_map.iter_rules():
             if rule.endpoint.split(".")[0] not in PUBLIC_BLUEPRINTS or "GET" not in rule.methods:
+                continue
+            if (rule.endpoint in REDIRECT_ENDPOINTS) != redirects:
                 continue
             missing = rule.arguments - IDS.keys()
             if missing:
@@ -90,6 +97,16 @@ class CrawlMinimalTest(unittest.TestCase):
         urls, _ = route_urls(self.app)
         failures = {url: s for url in urls if (s := self.client.get(url).status_code) != 200}
         self.assertEqual(failures, {}, summary(failures))
+
+    def test_retired_urls_redirect_permanently(self):
+        urls, uncovered = route_urls(self.app, redirects=True)
+        self.assertEqual(uncovered, [], "add the parameter to tests/fixtures.IDS")
+        self.assertEqual(len(urls), len(REDIRECT_ENDPOINTS))
+        for url in urls:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 301)
+                self.assertEqual(self.client.get(response.headers["Location"]).status_code, 200)
 
     def test_crawl(self):
         urls, _ = route_urls(self.app)
