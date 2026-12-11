@@ -141,7 +141,7 @@ Each item below is one GitHub issue and one branch (`<issue#>-<slug>`). Merge th
 
 ## After v0.13.0
 
-Notes for the next developments; not yet scheduled as issues.
+Notes for the next developments; not yet scheduled as issues. Superseded by `docs/roadmap-v0.15.md`, which says where each item went.
 
 - **Internal production mode with admin.** A reliable production-grade configuration with the admin interface on, for internal deployment. Likely a config in `CONFIG_MAP` (production settings plus `ENABLE_ADMIN`) selected by setting `FLASK_CONFIG` in the service definition (systemd unit, Ansible, compose). The public Azure deployment keeps admin off.
 - **Built-in editors on the Azure deployment.** Admin was enabled partly because it gave editing for free. Instead, extend built-in editors (like the measurand editor) to create new entities without writing to the database: the output is used only for submissions on GitHub (for example taxon requests to measurand-taxonomy). Production stays read-only.
