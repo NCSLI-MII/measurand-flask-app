@@ -70,7 +70,10 @@ start, page smoke test). `publish-docker.yml` publishes to GHCR. Dependabot bump
 attribute fails) and `seed_minimal()` (includes a taxon without a result aspect, a scale without a unit, and a
 conversion whose destination has no RepresentedQuantity). `tests/test_crawl.py` requests every `main`/`api` GET rule with
 parameters from `fixtures.IDS` (a new route needs its parameter added there) and follows every link, requiring 200
-(no redirects) on the minimal data and on the full seeded DB. `tests/seeded.py` seeds the full databases once per run.
+(no redirects) on the minimal data and on the full seeded DB. Retired URLs kept as permanent redirects (e.g. v0.13.0
+`/quantity-object/...`) are listed in `REDIRECT_ENDPOINTS` and must return 301 to a 200 page instead. Page scripts must
+not contain URL-like placeholders (crawlers fetch them; see the measurand editor). `tests/seeded.py` seeds the full
+databases once per run.
 
 ## Architecture
 
@@ -121,8 +124,9 @@ parameters from `fixtures.IDS` (a new route needs its parameter added there) and
 
 ## Conventions
 
-- The v0.13.0 work (pinning, seeding, endpoint tests, config, KCDB) and the planned follow-ups are in
-  `docs/roadmap-v0.13.md`; branches follow `<issue#>-<slug>`.
+- Plans: `docs/roadmap-v0.15.md` is the current plan (versioned KCDB data from kcdb-api-query, taxonomy pin with
+  M-Layer quantities, read-only `/browse/` admin, quantity-first editor; upstream work first). `docs/roadmap-v0.13.md`
+  records the v0.13.0 work. v0.14.0 (M-Layer v2.0.0 quantities) is released. Branches follow `<issue#>-<slug>`.
 - The app version is `VERSION` in `miiflask/flask/config.py`; keep `pyproject.toml`'s `version` equal to it
   (then `uv lock`). Releases follow the README's "Creating a release".
 - Docker images are published to GHCR on `release/*` branches and `v*` tags (`publish-docker.yml`).
